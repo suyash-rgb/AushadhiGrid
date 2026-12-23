@@ -95,7 +95,7 @@ def normalize_geojson_names(
     return geojson, sorted(source_keys)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)
 def load_india_states_geojson() -> dict[str, Any] | None:
     """Load India state boundaries (preferring simplified GeoJSON if available)."""
     target = (
@@ -111,7 +111,7 @@ def load_india_states_geojson() -> dict[str, Any] | None:
     return data
 
 
-@st.cache_data(show_spinner=False, ttl=86400)
+@st.cache_resource(show_spinner=False)
 def load_state_districts_geojson(state_name: str) -> dict[str, Any] | None:
     """Lazy-load district boundaries for a single state, caching to disk on first fetch."""
     if not state_name or state_name == "All":
@@ -273,7 +273,7 @@ def load_rwi_layer_data(
     return df
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)
 def load_degurba_geojson() -> dict[str, Any] | None:
     """Load optional Copernicus GHSL / DEGURBA settlement polygons."""
     if not DEGURBA_GEOJSON.exists():
@@ -291,7 +291,7 @@ def load_degurba_geojson() -> dict[str, Any] | None:
     return data
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)
 def load_slum_geojson(city_name: str) -> dict[str, Any] | None:
     """Lazy-load municipal slum polygons for a supported City Deep-Dive metro."""
     info = CITY_DEEP_DIVES.get(city_name)

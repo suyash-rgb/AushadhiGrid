@@ -100,8 +100,7 @@ def build_multi_layer_deck(
                 get_line_color=state_line,
                 line_width_min_pixels=1,
                 pickable=True,
-                auto_highlight=True,
-                highlight_color=[16, 185, 129, 40],
+                auto_highlight=False,
             )
         )
 

@@ -1,39 +1,21 @@
-Add AushadhiGrid Phase 1 geospatial baseline
+refactor: app.py
 
-Implement the modular Phase 1 baseline for AushadhiGrid (Mapping India's
-Public vs. Private Pharmacy Access):
+Refactored app.py into a clean modular src/ui/ architecture and eliminated the main page-load and map-interaction bottlenecks:
 
-- Project & Dependency Hygiene:
-  - Added lightweight runtime requirements.txt and offline geospatial
-    ETL requirements-etl.txt, keeping pyproject.toml and uv.lock synced.
-  - Configured dark-first theme in .streamlit/config.toml and added
-    .streamlit/secrets.toml.example for private Kaggle credentials.
-  - Updated .gitignore to exclude raw/private data, secrets, and local docs.
+1. Modular UI Structure (src/ui/)
+- app.py — Slimmed down from ~880 lines to ~135 lines (orchestrating data loading, filter/camera resolution, and tab dispatch).
+- src/ui/theme.py — Extracted inject_theme_css(dark_mode) for Dark/Light theme styling.
+- src/ui/sidebar.py — Extracted render_sidebar(...) and SidebarState (theme toggle, basemap mode, layers, cascading filters, hints, and legends).
+- src/ui/components.py — Extracted render_header(...) and render_selection_card(...).
+- src/ui/tabs.py — Extracted render_explorer_tab(...), render_density_tab(...), render_choropleth_tab(...), and render_roadmap_tab(...).
 
-- Core Package (src/):
-  - config.py: 10-column core schema, 5 optional enriched columns, NIN
-    placeholder schema, FORBIDDEN_COLUMNS privacy guardrail, chain RGBA
-    palette, India bounds, and state slug normalization.
-  - mock_data.py: Deterministic synthetic store generator (2,500 rows,
-    seed=42) matching the production schema for immediate demo mode.
-  - data_loader.py: 3-tier loader (Local Parquet -> KaggleHub -> Demo)
-    with DuckDB DESCRIBE schema and PII validation.
-  - geo_layers.py: State boundary loader, on-demand jsDelivr district
-    boundary fetcher/cache, lazy DuckDB RWI loader, and DEGURBA/slum
-    layer loaders.
-  - analytics.py: Parameterized DuckDB SQL engine for KPIs, cascading
-    filters, top-5 rankings, and state choropleth aggregations.
-  - map_builder.py: Bottom-to-top PyDeck multi-layer stack defaulting to
-    offline unified Indian borders (map_provider=None) with Carto Dark
-    toggle, 3D HexagonLayer, unified tooltips, and safe selection parsing.
-  - charts.py: Dark-theme Plotly horizontal bar chart and state-level
-    choropleth supporting both state and district-backed GeoJSONs.
+2. Map & Page-Load Performance Optimizations
+- Zero-pickle GeoJSON caching (geo_layers.py): Switched load_india_states_geojson, load_state_districts_geojson, load_degurba_geojson, and load_slum_geojson from @st.cache_data to @st.cache_resource so the 760-feature / 25,482-vertex India GeoJSON is not re-pickled/unpickled on every rerun.
+- Cached DuckDB queries (analytics.py): Added @st.cache_data(ttl=3600) with _freeze_filters(...) across get_filter_options, compute_kpis, get_top_regions, get_state_choropleth_data, and get_filtered_stores so pin clicks, theme toggles, and tab-local controls don't re-run 5–6 DuckDB Parquet scans.
+- Isolated tab reruns (tabs.py): Wrapped Tab 2 (render_density_tab) and Tab 3 (render_choropleth_tab) in @st.fragment so adjusting 3D Hexbin sliders or switching choropleth metrics only reruns that tab.
+- Lighter WebGL picking (map_builder.py): Disabled auto_highlight on the 760-polygon state_borders layer (keeping pickable=True for clicks while avoiding full-border hover re-tessellation).
 
-- Scripts & Dashboard:
-  - scripts/fetch_geo_layers.py: Downloads India state/UT GeoJSON
-    (data/geo/india_states.geojson, 760 features, normalized state_name)
-    and optional Meta RWI CSV -> Parquet.
-  - scripts/enrich_spatial.py: Offline GeoPandas + scipy cKDTree spatial
-    enrichment pipeline for DEGURBA, RWI, and 500 m municipal slum buffers.
-  - app.py: 4-tab Streamlit UI (Multi-Layer Explorer, 3D Access Density,
-    Regional Choropleth, and Phase 2 Analytical Modules roadmap).
+Verification
+- py_compile OK (16 files) across app.py, src/*.py, src/ui/*.py, and scripts/*.py.
+- Guardrails: pharmacy_type only in src/config.py (FORBIDDEN_COLUMNS); zero use_container_width or mapbox.token matches.
+- Full E2E test (cold import + DuckDB + Plotly + PyDeck): E2E OK in 3.55 s | mode= DEMO | stores= 2500 | ratio= 1 : 2.0 | states= 21 | deck1_layers= 2 | deck2_layers= 2.

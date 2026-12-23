@@ -6,12 +6,27 @@ from typing import Any
 
 import duckdb
 import pandas as pd
+import streamlit as st
 
 from src.config import CHAIN_COLORS, DEFAULT_CHAIN_COLOR
 
 
 def _connect() -> duckdb.DuckDBPyConnection:
     return duckdb.connect(":memory:")
+
+
+def _freeze_filters(filters: dict[str, Any]) -> tuple[tuple[str, Any], ...]:
+    """Convert filter dict into a deterministic hashable key for st.cache_data."""
+    frozen: list[tuple[str, Any]] = []
+    for key in sorted(filters.keys()):
+        val = filters[key]
+        if isinstance(val, (list, set)):
+            frozen.append((key, tuple(sorted(str(x) for x in val))))
+        elif isinstance(val, tuple):
+            frozen.append((key, val))
+        else:
+            frozen.append((key, val))
+    return tuple(frozen)
 
 
 def build_filter_clause(
@@ -68,9 +83,10 @@ def build_filter_clause(
     return where_sql, params
 
 
+@st.cache_data(show_spinner=False, ttl=3600)
 def get_filter_options(
     parquet_path: str,
-    available_columns: list[str],
+    available_columns: tuple[str, ...] | list[str],
     selected_state: str = "All",
 ) -> dict[str, list[str]]:
     """Query distinct dropdown values lazily via DuckDB."""
@@ -139,10 +155,20 @@ def get_filter_options(
 def compute_kpis(
     parquet_path: str,
     filters: dict[str, Any],
-    available_columns: list[str],
+    available_columns: tuple[str, ...] | list[str],
 ) -> dict[str, Any]:
-    """Compute headline KPI metrics via DuckDB."""
-    where_sql, params = build_filter_clause(filters, available_columns)
+    """Compute headline KPI metrics via DuckDB (cached by filter state)."""
+    return _compute_kpis_cached(parquet_path, _freeze_filters(filters), tuple(available_columns))
+
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def _compute_kpis_cached(
+    parquet_path: str,
+    frozen_filters: tuple[tuple[str, Any], ...],
+    available_columns: tuple[str, ...],
+) -> dict[str, Any]:
+    filters = {k: (list(v) if k in {"chains", "zone_classes", "wealth_bands"} and v is not None else v) for k, v in frozen_filters}
+    where_sql, params = build_filter_clause(filters, list(available_columns))
     has_wealth = "wealth_band" in available_columns
     has_zone = "zone_class" in available_columns
 
@@ -219,14 +245,29 @@ def compute_kpis(
 def get_top_regions(
     parquet_path: str,
     filters: dict[str, Any],
-    available_columns: list[str],
+    available_columns: tuple[str, ...] | list[str],
     group_by: str = "state",
     metric: str = "store_count",
     limit: int = 5,
 ) -> pd.DataFrame:
     """Return top-N states or districts ranked by store count or lowest public share."""
+    return _get_top_regions_cached(
+        parquet_path, _freeze_filters(filters), tuple(available_columns), group_by, metric, limit
+    )
+
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def _get_top_regions_cached(
+    parquet_path: str,
+    frozen_filters: tuple[tuple[str, Any], ...],
+    available_columns: tuple[str, ...],
+    group_by: str = "state",
+    metric: str = "store_count",
+    limit: int = 5,
+) -> pd.DataFrame:
+    filters = {k: (list(v) if k in {"chains", "zone_classes", "wealth_bands"} and v is not None else v) for k, v in frozen_filters}
     col = "district" if group_by == "district" else "state"
-    where_sql, params = build_filter_clause(filters, available_columns)
+    where_sql, params = build_filter_clause(filters, list(available_columns))
 
     if metric == "lowest_public_share":
         order_sql = "ORDER BY public_share_pct ASC, store_count DESC"
@@ -259,16 +300,30 @@ def get_top_regions(
 def get_state_choropleth_data(
     parquet_path: str,
     filters: dict[str, Any],
-    available_columns: list[str],
+    available_columns: tuple[str, ...] | list[str],
 ) -> pd.DataFrame:
     """Aggregate store counts and public share at state level for Plotly choropleth."""
-    # Ignore state/district zoom filters for national choropleth comparison
     national_filters = {
         k: v
         for k, v in filters.items()
         if k not in {"state", "district", "bbox"}
     }
-    where_sql, params = build_filter_clause(national_filters, available_columns)
+    return _get_state_choropleth_cached(
+        parquet_path, _freeze_filters(national_filters), tuple(available_columns)
+    )
+
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def _get_state_choropleth_cached(
+    parquet_path: str,
+    frozen_filters: tuple[tuple[str, Any], ...],
+    available_columns: tuple[str, ...],
+) -> pd.DataFrame:
+    national_filters = {
+        k: (list(v) if k in {"chains", "zone_classes", "wealth_bands"} and v is not None else v)
+        for k, v in frozen_filters
+    }
+    where_sql, params = build_filter_clause(national_filters, list(available_columns))
     sql = f"""
         SELECT
             state,
@@ -294,11 +349,24 @@ def get_state_choropleth_data(
 def get_filtered_stores(
     parquet_path: str,
     filters: dict[str, Any],
-    available_columns: list[str],
+    available_columns: tuple[str, ...] | list[str],
     limit: int = 50000,
 ) -> pd.DataFrame:
     """Fetch filtered store rows with pre-computed RGBA colors & tooltip strings."""
-    where_sql, params = build_filter_clause(filters, available_columns)
+    return _get_filtered_stores_cached(
+        parquet_path, _freeze_filters(filters), tuple(available_columns), limit
+    )
+
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def _get_filtered_stores_cached(
+    parquet_path: str,
+    frozen_filters: tuple[tuple[str, Any], ...],
+    available_columns: tuple[str, ...],
+    limit: int = 50000,
+) -> pd.DataFrame:
+    filters = {k: (list(v) if k in {"chains", "zone_classes", "wealth_bands"} and v is not None else v) for k, v in frozen_filters}
+    where_sql, params = build_filter_clause(filters, list(available_columns))
     select_cols = [
         "store_id",
         "chain",

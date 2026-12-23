@@ -1,0 +1,204 @@
+"""Dark and Light theme CSS injection for AushadhiGrid."""
+
+from __future__ import annotations
+
+import streamlit as st
+
+from src.config import DARK_CANVAS_BG, LIGHT_CANVAS_BG
+
+
+def inject_theme_css(dark_mode: bool) -> None:
+    """Inject theme-aware CSS for the main canvas, sidebar, cards, and inputs."""
+    if dark_mode:
+        app_bg = DARK_CANVAS_BG
+        card_bg = "#111827"
+        border_col = "#1E293B"
+        legend_col = "#CBD5E1"
+        detail_col = "#E2E8F0"
+        light_overrides = ""
+    else:
+        app_bg = LIGHT_CANVAS_BG
+        card_bg = "#FFFFFF"
+        border_col = "#E2E8F0"
+        legend_col = "#334155"
+        detail_col = "#0F172A"
+        light_overrides = f"""
+        :root,
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stSidebar"] {{
+            --background-color: {app_bg};
+            --secondary-background-color: #FFFFFF;
+            --text-color: #0F172A;
+            --st-background-color: {app_bg};
+            --st-secondary-background-color: #FFFFFF;
+            --st-text-color: #0F172A;
+        }}
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stHeader"] {{
+            background-color: {app_bg};
+            color: #0F172A;
+        }}
+        [data-testid="stSidebar"],
+        [data-testid="stSidebarContent"] {{
+            background-color: #FFFFFF;
+            border-right: 1px solid #E2E8F0;
+            color: #0F172A;
+        }}
+        h1, h2, h3, h4, h5, p, label,
+        [data-testid="stMarkdownContainer"],
+        [data-testid="stWidgetLabel"],
+        [data-testid="stMetricLabel"],
+        [data-testid="stMetricValue"] {{
+            color: #0F172A !important;
+        }}
+        [data-testid="stCaptionContainer"] {{
+            color: #475569 !important;
+        }}
+        div[data-testid="stAlert"],
+        div[data-testid="stAlertContainer"],
+        div[role="alert"] {{
+            background-color: #EFF6FF !important;
+            border: 1px solid #BFDBFE !important;
+            color: #1E293B !important;
+        }}
+        div[data-testid="stAlert"] *,
+        div[data-testid="stAlertContainer"] *,
+        div[role="alert"] * {{
+            color: #1E293B !important;
+        }}
+        div[data-testid="stMetricDelta"] {{
+            background-color: #F1F5F9 !important;
+            color: #334155 !important;
+            border-radius: 999px;
+            padding: 2px 8px;
+        }}
+        div[data-testid="stMetricDelta"] * {{
+            color: #334155 !important;
+        }}
+        div[data-baseweb="select"],
+        div[data-baseweb="select"] > div,
+        div[data-baseweb="select"] > div > div,
+        div[data-baseweb="base-input"],
+        div[data-baseweb="base-input"] > div {{
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+        }}
+        div[data-baseweb="select"] > div,
+        div[data-baseweb="base-input"] > div {{
+            border: 1px solid #CBD5E1 !important;
+            border-radius: 8px !important;
+        }}
+        div[data-baseweb="select"][aria-disabled="true"] > div,
+        div[data-baseweb="select"] > div[aria-disabled="true"],
+        div[data-baseweb="select"] > div[aria-disabled="true"] > div {{
+            background-color: #F1F5F9 !important;
+            color: #64748B !important;
+        }}
+        div[data-baseweb="select"] span:not([data-baseweb="tag"]):not([data-baseweb="tag"] *),
+        div[data-baseweb="select"] input,
+        div[data-baseweb="base-input"] input {{
+            color: #0F172A !important;
+            -webkit-text-fill-color: #0F172A !important;
+        }}
+        div[data-baseweb="select"] svg {{
+            fill: #475569 !important;
+            color: #475569 !important;
+        }}
+        span[data-baseweb="tag"] {{
+            background-color: #10B981 !important;
+            color: #FFFFFF !important;
+        }}
+        span[data-baseweb="tag"] span,
+        span[data-baseweb="tag"] svg {{
+            color: #FFFFFF !important;
+            fill: #FFFFFF !important;
+            -webkit-text-fill-color: #FFFFFF !important;
+        }}
+        ul[data-baseweb="menu"],
+        div[data-baseweb="popover"] > div {{
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+            border: 1px solid #CBD5E1 !important;
+        }}
+        li[role="option"] {{
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+        }}
+        li[role="option"]:hover {{
+            background-color: #F1F5F9 !important;
+        }}
+        button[data-testid="stBaseButton-secondary"] {{
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+            border: 1px solid #CBD5E1 !important;
+        }}
+        button[data-testid="stBaseButton-secondary"]:hover {{
+            background-color: #F1F5F9 !important;
+            border-color: #94A3B8 !important;
+        }}
+        button[data-baseweb="tab"] {{
+            color: #475569 !important;
+        }}
+        button[data-baseweb="tab"][aria-selected="true"] {{
+            color: #059669 !important;
+        }}
+        """
+
+    st.markdown(
+        f"""
+        <style>
+            {light_overrides}
+            .block-container {{
+                padding-top: 3.25rem;
+                padding-bottom: 1.5rem;
+            }}
+            div[data-testid="stDeckGlJsonChart"],
+            div[data-testid="stPydeckChart"] {{
+                background-color: {app_bg};
+                border: 1px solid {border_col};
+                border-radius: 10px;
+                overflow: hidden;
+            }}
+            div[data-testid="stMetric"] {{
+                background-color: {card_bg};
+                border: 1px solid {border_col};
+                border-radius: 8px;
+                padding: 10px 14px;
+            }}
+            .ag-legend-row {{
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 0.82rem;
+                color: {legend_col};
+                margin-bottom: 3px;
+            }}
+            .ag-swatch {{
+                display: inline-block;
+                width: 10px;
+                height: 10px;
+                border-radius: 50%;
+                flex-shrink: 0;
+            }}
+            .ag-detail-card {{
+                background-color: {card_bg};
+                border: 1px solid {border_col};
+                border-left: 3px solid #10B981;
+                border-radius: 8px;
+                padding: 12px 14px;
+                font-size: 0.88rem;
+                color: {detail_col};
+            }}
+            .ag-roadmap-card {{
+                background-color: {card_bg};
+                border: 1px solid {border_col};
+                border-radius: 10px;
+                padding: 16px 18px;
+                height: 100%;
+            }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
