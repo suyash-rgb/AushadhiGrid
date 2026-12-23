@@ -34,8 +34,8 @@ def render_explorer_tab(
     slum_geojson: dict[str, Any] | None,
     view_state: dict[str, float],
 ) -> None:
-    """Tab 1: Multi-Layer Explorer (2.2:1 map + KPIs/chart/selection card)."""
-    map_col, panel_col = st.columns([2.2, 1])
+    """Tab 1: Multi-Layer Explorer (3:1 map + KPIs/chart/selection card)."""
+    map_col, panel_col = st.columns([3.0, 1])
 
     with map_col:
         deck = build_multi_layer_deck(
@@ -157,7 +157,7 @@ def render_density_tab(
     dark_mode: bool,
 ) -> None:
     """Tab 2: 3D Access Density (isolated fragment so slider drags don't rerun Tab 1/3)."""
-    hex_col, ctrl_col = st.columns([2.2, 1])
+    hex_col, ctrl_col = st.columns([3.0, 1])
 
     with ctrl_col:
         st.markdown("#### 3D Hexbin Controls")
