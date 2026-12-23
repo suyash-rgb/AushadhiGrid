@@ -1,0 +1,9 @@
+[project]
+name = "aushadhigrid"
+version = "0.1.0"
+description = "AushadhiGrid Streamlit application"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "streamlit>=1.68.0",
+]
