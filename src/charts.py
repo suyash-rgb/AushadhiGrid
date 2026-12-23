@@ -8,28 +8,34 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
-from src.config import DARK_CANVAS_BG
+from src.config import DARK_CANVAS_BG, LIGHT_CANVAS_BG
 
 
 def build_top_regions_bar_chart(
     df: pd.DataFrame,
     metric: str = "store_count",
     title: str = "Top 5 Regions by Store Count",
+    dark_mode: bool = True,
 ) -> go.Figure:
     """Build a compact horizontal bar chart for the right-hand KPI panel."""
+    title_col = "#E2E8F0" if dark_mode else "#0F172A"
+    tick_col = "#94A3B8" if dark_mode else "#475569"
+    yaxis_col = "#CBD5E1" if dark_mode else "#1E293B"
+    grid_col = "rgba(148, 163, 184, 0.12)" if dark_mode else "rgba(100, 116, 139, 0.18)"
+
     if df is None or df.empty:
         fig = go.Figure()
         fig.update_layout(
-            title=title,
+            title=dict(text=title, font=dict(size=13, color=title_col), x=0),
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor="rgba(0,0,0,0)",
-            font=dict(color="#94A3B8"),
+            font=dict(color=tick_col),
             height=240,
             annotations=[
                 dict(
                     text="No stores match current filters",
                     showarrow=False,
-                    font=dict(color="#64748B", size=12),
+                    font=dict(color=tick_col, size=12),
                 )
             ],
         )
@@ -48,7 +54,7 @@ def build_top_regions_bar_chart(
             marker=dict(color=bar_color, line=dict(width=0)),
             text=[f"{v:.1f}{label_suffix}" if label_suffix else f"{int(v):,}" for v in plot_df[y_col]],
             textposition="outside",
-            textfont=dict(color="#E2E8F0", size=11),
+            textfont=dict(color=title_col, size=11),
             hovertemplate=(
                 "<b>%{y}</b><br>"
                 "Stores: %{customdata[0]:,}<br>"
@@ -61,19 +67,19 @@ def build_top_regions_bar_chart(
         )
     )
     fig.update_layout(
-        title=dict(text=title, font=dict(size=13, color="#E2E8F0"), x=0),
+        title=dict(text=title, font=dict(size=13, color=title_col), x=0),
         height=250,
         margin=dict(l=6, r=36, t=34, b=10),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         xaxis=dict(
             showgrid=True,
-            gridcolor="rgba(148, 163, 184, 0.12)",
+            gridcolor=grid_col,
             zeroline=False,
-            tickfont=dict(color="#94A3B8", size=10),
+            tickfont=dict(color=tick_col, size=10),
         ),
         yaxis=dict(
-            tickfont=dict(color="#CBD5E1", size=11),
+            tickfont=dict(color=yaxis_col, size=11),
             automargin=True,
         ),
     )
@@ -85,14 +91,21 @@ def build_state_choropleth(
     states_geojson: dict[str, Any],
     metric_col: str,
     metric_label: str,
+    dark_mode: bool = True,
 ) -> go.Figure:
     """Build a state-level Plotly choropleth using unified India GeoJSON boundaries."""
+    canvas_bg = DARK_CANVAS_BG if dark_mode else LIGHT_CANVAS_BG
+    font_col = "#F1F5F9" if dark_mode else "#0F172A"
+    sub_col = "#CBD5E1" if dark_mode else "#334155"
+    line_col = "#475569" if dark_mode else "#94A3B8"
+    cb_bg = "rgba(15, 23, 42, 0.7)" if dark_mode else "rgba(255, 255, 255, 0.85)"
+
     if state_df is None or state_df.empty:
         fig = go.Figure()
         fig.update_layout(
-            paper_bgcolor=DARK_CANVAS_BG,
-            plot_bgcolor=DARK_CANVAS_BG,
-            font=dict(color="#94A3B8"),
+            paper_bgcolor=canvas_bg,
+            plot_bgcolor=canvas_bg,
+            font=dict(color=sub_col),
             height=580,
             annotations=[dict(text="No data available for current filters", showarrow=False)],
         )
@@ -162,22 +175,22 @@ def build_state_choropleth(
     fig.update_geos(
         fitbounds="locations",
         visible=False,
-        bgcolor=DARK_CANVAS_BG,
+        bgcolor=canvas_bg,
     )
     fig.update_traces(
-        marker_line_color="#475569",
+        marker_line_color=line_col,
         marker_line_width=0.6,
     )
     fig.update_layout(
         height=600,
         margin=dict(l=0, r=0, t=12, b=0),
-        paper_bgcolor=DARK_CANVAS_BG,
-        plot_bgcolor=DARK_CANVAS_BG,
+        paper_bgcolor=canvas_bg,
+        plot_bgcolor=canvas_bg,
         coloraxis_colorbar=dict(
-            title=dict(text=metric_label, font=dict(color="#E2E8F0", size=12)),
-            tickfont=dict(color="#CBD5E1", size=11),
-            bgcolor="rgba(15, 23, 42, 0.7)",
+            title=dict(text=metric_label, font=dict(color=font_col, size=12)),
+            tickfont=dict(color=sub_col, size=11),
+            bgcolor=cb_bg,
         ),
-        font=dict(color="#F1F5F9"),
+        font=dict(color=font_col),
     )
     return fig

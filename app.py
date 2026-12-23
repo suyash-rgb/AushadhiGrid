@@ -20,6 +20,7 @@ from src.config import (
     DARK_CANVAS_BG,
     DEFAULT_CHAIN_COLOR,
     DEFAULT_VIEW,
+    LIGHT_CANVAS_BG,
     LOGO_PATH,
     SLUM_DISCLAIMER,
     WEALTH_BANDS,
@@ -56,61 +57,205 @@ st.set_page_config(
 if LOGO_PATH.exists():
     st.logo(str(LOGO_PATH), size="large")
 
-st.markdown(
-    f"""
-    <style>
-        .block-container {{
-            padding-top: 1.25rem;
-            padding-bottom: 1.5rem;
+def _inject_theme_css(dark_mode: bool) -> None:
+    if dark_mode:
+        app_bg = DARK_CANVAS_BG
+        card_bg = "#111827"
+        border_col = "#1E293B"
+        legend_col = "#CBD5E1"
+        detail_col = "#E2E8F0"
+        light_overrides = ""
+    else:
+        app_bg = LIGHT_CANVAS_BG
+        card_bg = "#FFFFFF"
+        border_col = "#E2E8F0"
+        legend_col = "#334155"
+        detail_col = "#0F172A"
+        light_overrides = f"""
+        :root,
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stSidebar"] {{
+            --background-color: {app_bg};
+            --secondary-background-color: #FFFFFF;
+            --text-color: #0F172A;
+            --st-background-color: {app_bg};
+            --st-secondary-background-color: #FFFFFF;
+            --st-text-color: #0F172A;
         }}
-        div[data-testid="stDeckGlJsonChart"],
-        div[data-testid="stPydeckChart"] {{
-            background-color: {DARK_CANVAS_BG};
-            border: 1px solid #1E293B;
-            border-radius: 10px;
-            overflow: hidden;
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stHeader"] {{
+            background-color: {app_bg};
+            color: #0F172A;
         }}
-        div[data-testid="stMetric"] {{
-            background-color: #111827;
-            border: 1px solid #1E293B;
-            border-radius: 8px;
-            padding: 10px 14px;
+        [data-testid="stSidebar"],
+        [data-testid="stSidebarContent"] {{
+            background-color: #FFFFFF;
+            border-right: 1px solid #E2E8F0;
+            color: #0F172A;
         }}
-        .ag-legend-row {{
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.82rem;
-            color: #CBD5E1;
-            margin-bottom: 3px;
+        h1, h2, h3, h4, h5, p, label,
+        [data-testid="stMarkdownContainer"],
+        [data-testid="stWidgetLabel"],
+        [data-testid="stMetricLabel"],
+        [data-testid="stMetricValue"] {{
+            color: #0F172A !important;
         }}
-        .ag-swatch {{
-            display: inline-block;
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            flex-shrink: 0;
+        [data-testid="stCaptionContainer"] {{
+            color: #475569 !important;
         }}
-        .ag-detail-card {{
-            background-color: #111827;
-            border: 1px solid #1E293B;
-            border-left: 3px solid #10B981;
-            border-radius: 8px;
-            padding: 12px 14px;
-            font-size: 0.88rem;
-            color: #E2E8F0;
+        /* Alert / Info banners (Streamlit 1.45+ uses stAlertContainer / role="alert") */
+        div[data-testid="stAlert"],
+        div[data-testid="stAlertContainer"],
+        div[role="alert"] {{
+            background-color: #EFF6FF !important;
+            border: 1px solid #BFDBFE !important;
+            color: #1E293B !important;
         }}
-        .ag-roadmap-card {{
-            background-color: #111827;
-            border: 1px solid #1E293B;
-            border-radius: 10px;
-            padding: 16px 18px;
-            height: 100%;
+        div[data-testid="stAlert"] *,
+        div[data-testid="stAlertContainer"] *,
+        div[role="alert"] * {{
+            color: #1E293B !important;
         }}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+        /* Metric delta pills */
+        div[data-testid="stMetricDelta"] {{
+            background-color: #F1F5F9 !important;
+            color: #334155 !important;
+            border-radius: 999px;
+            padding: 2px 8px;
+        }}
+        div[data-testid="stMetricDelta"] * {{
+            color: #334155 !important;
+        }}
+        /* Selectboxes, multiselects, inputs & popovers */
+        div[data-baseweb="select"],
+        div[data-baseweb="select"] > div,
+        div[data-baseweb="select"] > div > div,
+        div[data-baseweb="base-input"],
+        div[data-baseweb="base-input"] > div {{
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+        }}
+        div[data-baseweb="select"] > div,
+        div[data-baseweb="base-input"] > div {{
+            border: 1px solid #CBD5E1 !important;
+            border-radius: 8px !important;
+        }}
+        div[data-baseweb="select"][aria-disabled="true"] > div,
+        div[data-baseweb="select"] > div[aria-disabled="true"],
+        div[data-baseweb="select"] > div[aria-disabled="true"] > div {{
+            background-color: #F1F5F9 !important;
+            color: #64748B !important;
+        }}
+        div[data-baseweb="select"] span:not([data-baseweb="tag"]):not([data-baseweb="tag"] *),
+        div[data-baseweb="select"] input,
+        div[data-baseweb="base-input"] input {{
+            color: #0F172A !important;
+            -webkit-text-fill-color: #0F172A !important;
+        }}
+        div[data-baseweb="select"] svg {{
+            fill: #475569 !important;
+            color: #475569 !important;
+        }}
+        span[data-baseweb="tag"] {{
+            background-color: #10B981 !important;
+            color: #FFFFFF !important;
+        }}
+        span[data-baseweb="tag"] span,
+        span[data-baseweb="tag"] svg {{
+            color: #FFFFFF !important;
+            fill: #FFFFFF !important;
+            -webkit-text-fill-color: #FFFFFF !important;
+        }}
+        ul[data-baseweb="menu"],
+        div[data-baseweb="popover"] > div {{
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+            border: 1px solid #CBD5E1 !important;
+        }}
+        li[role="option"] {{
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+        }}
+        li[role="option"]:hover {{
+            background-color: #F1F5F9 !important;
+        }}
+        /* Secondary buttons (e.g., Reset Filters) */
+        button[data-testid="stBaseButton-secondary"] {{
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+            border: 1px solid #CBD5E1 !important;
+        }}
+        button[data-testid="stBaseButton-secondary"]:hover {{
+            background-color: #F1F5F9 !important;
+            border-color: #94A3B8 !important;
+        }}
+        /* Tabs */
+        button[data-baseweb="tab"] {{
+            color: #475569 !important;
+        }}
+        button[data-baseweb="tab"][aria-selected="true"] {{
+            color: #059669 !important;
+        }}
+        """
+
+    st.markdown(
+        f"""
+        <style>
+            {light_overrides}
+            .block-container {{
+                padding-top: 3.25rem;
+                padding-bottom: 1.5rem;
+            }}
+            div[data-testid="stDeckGlJsonChart"],
+            div[data-testid="stPydeckChart"] {{
+                background-color: {app_bg};
+                border: 1px solid {border_col};
+                border-radius: 10px;
+                overflow: hidden;
+            }}
+            div[data-testid="stMetric"] {{
+                background-color: {card_bg};
+                border: 1px solid {border_col};
+                border-radius: 8px;
+                padding: 10px 14px;
+            }}
+            .ag-legend-row {{
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 0.82rem;
+                color: {legend_col};
+                margin-bottom: 3px;
+            }}
+            .ag-swatch {{
+                display: inline-block;
+                width: 10px;
+                height: 10px;
+                border-radius: 50%;
+                flex-shrink: 0;
+            }}
+            .ag-detail-card {{
+                background-color: {card_bg};
+                border: 1px solid {border_col};
+                border-left: 3px solid #10B981;
+                border-radius: 8px;
+                padding: 12px 14px;
+                font-size: 0.88rem;
+                color: {detail_col};
+            }}
+            .ag-roadmap-card {{
+                background-color: {card_bg};
+                border: 1px solid {border_col};
+                border-radius: 10px;
+                padding: 16px 18px;
+                height: 100%;
+            }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 ALL_LAYER_OPTIONS = [
@@ -140,13 +285,17 @@ def _reset_filters(default_chains: list[str], default_zones: list[str], default_
         st.session_state["ag_wealth_bands"] = default_bands
 
 
-def _render_selection_card(parsed: dict | None) -> None:
+def _render_selection_card(parsed: dict | None, dark_mode: bool = True) -> None:
+    title_col = "#F8FAFC" if dark_mode else "#0F172A"
+    sub_col = "#CBD5E1" if dark_mode else "#334155"
+    muted_col = "#94A3B8" if dark_mode else "#64748B"
+
     st.markdown("#### Selected Feature")
     if not parsed:
         st.markdown(
-            "<div class='ag-detail-card'>"
-            "<span style='color:#94A3B8;'>Click a pharmacy pin or state boundary on the map to inspect details here.</span>"
-            "</div>",
+            f"<div class='ag-detail-card'>"
+            f"<span style='color:{muted_col};'>Click a pharmacy pin or state boundary on the map to inspect details here.</span>"
+            f"</div>",
             unsafe_allow_html=True,
         )
         return
@@ -157,7 +306,7 @@ def _render_selection_card(parsed: dict | None) -> None:
     if layer_id == "pharmacy_pins":
         sector_color = "#10B981" if data.get("sector") == "Public" else "#F97316"
         lines = [
-            f"<div style='font-weight:700;font-size:0.98rem;color:#F8FAFC;'>{data.get('store_name', 'Unknown Store')}</div>",
+            f"<div style='font-weight:700;font-size:0.98rem;color:{title_col};'>{data.get('store_name', 'Unknown Store')}</div>",
             f"<div style='margin-top:4px;'><b>Chain:</b> {data.get('chain', 'N/A')} &nbsp;|&nbsp; "
             f"<b style='color:{sector_color};'>{data.get('sector', 'N/A')}</b></div>",
             f"<div><b>Location:</b> {data.get('city', 'N/A')}, {data.get('district', 'N/A')}, {data.get('state', 'N/A')}</div>",
@@ -176,9 +325,10 @@ def _render_selection_card(parsed: dict | None) -> None:
         if extras:
             lines.append("<div style='margin-top:4px;'>" + " &nbsp;|&nbsp; ".join(extras) + "</div>")
         if data.get("within_500m_slum") is True:
-            lines.append("<div style='margin-top:4px;color:#FDA4AF;'>Within 500 m of mapped slum polygon</div>")
+            slum_hi = "#FDA4AF" if dark_mode else "#BE123C"
+            lines.append(f"<div style='margin-top:4px;color:{slum_hi};'>Within 500 m of mapped slum polygon</div>")
         elif data.get("within_500m_slum") is False:
-            lines.append("<div style='margin-top:4px;color:#94A3B8;'>Outside 500 m of mapped slum polygons</div>")
+            lines.append(f"<div style='margin-top:4px;color:{muted_col};'>Outside 500 m of mapped slum polygons</div>")
 
         st.markdown("<div class='ag-detail-card'>" + "".join(lines) + "</div>", unsafe_allow_html=True)
         return
@@ -188,9 +338,9 @@ def _render_selection_card(parsed: dict | None) -> None:
     meta = data.get("tooltip_meta") or ""
     st.markdown(
         f"<div class='ag-detail-card'>"
-        f"<div style='font-weight:700;color:#F8FAFC;'>{title}</div>"
-        f"<div style='color:#CBD5E1;margin-top:3px;'>{subtitle}</div>"
-        f"<div style='color:#94A3B8;font-size:0.8rem;margin-top:3px;'>{meta}</div>"
+        f"<div style='font-weight:700;color:{title_col};'>{title}</div>"
+        f"<div style='color:{sub_col};margin-top:3px;'>{subtitle}</div>"
+        f"<div style='color:{muted_col};font-size:0.8rem;margin-top:3px;'>{meta}</div>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -206,8 +356,27 @@ def main() -> None:
     nin_path = get_optional_nin_parquet()
 
     # -----------------------------------------------------------------------
-    # Header
+    # Sidebar Controls (Theme & Basemap first so CSS applies cleanly)
     # -----------------------------------------------------------------------
+    with st.sidebar:
+        st.markdown(f"### {APP_TITLE} Controls")
+
+        theme_choice = st.radio(
+            "Appearance",
+            options=["Dark", "Light"],
+            horizontal=True,
+            key="ag_theme",
+        )
+        dark_mode = theme_choice == "Dark"
+        _inject_theme_css(dark_mode)
+
+        basemap_mode = st.radio(
+            "Basemap Mode",
+            options=["Unified India Borders (Offline)", "Carto Basemap Tiles"],
+            index=0,
+            help="Offline GeoJSON canvas keeps unified Indian borders consistent without external tile conflicts.",
+        )
+        use_carto_tiles = basemap_mode == "Carto Basemap Tiles"
     header_col, badge_col = st.columns([3.5, 1.5])
     with header_col:
         if LOGO_PATH.exists():
@@ -227,8 +396,9 @@ def main() -> None:
             "KAGGLE": "🔵 Kaggle Private Dataset",
             "DEMO": "🟡 Synthetic Demo Mode",
         }
+        badge_text_col = "#CBD5E1" if dark_mode else "#334155"
         st.markdown(
-            f"<div style='text-align:right;padding-top:12px;font-size:0.85rem;color:#CBD5E1;'>"
+            f"<div style='text-align:right;padding-top:12px;font-size:0.85rem;color:{badge_text_col};'>"
             f"<b>Data Source:</b> {mode_labels.get(source.mode, source.mode)}</div>",
             unsafe_allow_html=True,
         )
@@ -251,19 +421,9 @@ def main() -> None:
         )
 
     # -----------------------------------------------------------------------
-    # Sidebar Controls
+    # Sidebar Layers & Filters
     # -----------------------------------------------------------------------
     with st.sidebar:
-        st.markdown(f"### {APP_TITLE} Controls")
-
-        basemap_mode = st.radio(
-            "Basemap Mode",
-            options=["Unified India Borders (Offline)", "Carto Dark Tiles"],
-            index=0,
-            help="Offline GeoJSON canvas keeps unified Indian borders consistent without external tile conflicts.",
-        )
-        use_carto_dark = basemap_mode == "Carto Dark Tiles"
-
         visible_layers_list = st.multiselect(
             "Visible Layers",
             options=ALL_LAYER_OPTIONS,
@@ -482,7 +642,8 @@ def main() -> None:
                 slum_geojson=slum_geojson,
                 visible_layers=visible_layers,
                 view_state_dict=view_state,
-                use_carto_dark=use_carto_dark,
+                use_carto_tiles=use_carto_tiles,
+                dark_mode=dark_mode,
             )
             event = st.pydeck_chart(
                 deck,
@@ -493,9 +654,14 @@ def main() -> None:
                 key="explorer_map",
             )
 
+            basemap_label = (
+                ("Carto Dark" if dark_mode else "Carto Light")
+                if use_carto_tiles
+                else "Offline Unified Borders"
+            )
             active_tags = [
                 f"Stores shown: {len(stores_df):,}",
-                f"Basemap: {'Carto Dark' if use_carto_dark else 'Offline Unified Borders'}",
+                f"Basemap: {basemap_label}",
             ]
             if districts_geojson is not None:
                 active_tags.append(f"Districts: {selected_state}")
@@ -554,12 +720,17 @@ def main() -> None:
                 f"Top 5 {group_by.title()}s — {rank_mode}"
             )
             st.plotly_chart(
-                build_top_regions_bar_chart(top_df, metric=metric_key, title=chart_title),
+                build_top_regions_bar_chart(
+                    top_df,
+                    metric=metric_key,
+                    title=chart_title,
+                    dark_mode=dark_mode,
+                ),
                 width="stretch",
             )
 
             parsed_selection = parse_pydeck_selection(event)
-            _render_selection_card(parsed_selection)
+            _render_selection_card(parsed_selection, dark_mode=dark_mode)
 
     # === Tab 2: 3D Access Density ===
     with tab_3d:
@@ -597,7 +768,8 @@ def main() -> None:
                 radius=hex_radius,
                 elevation_scale=hex_elevation,
                 view_state_dict=view_state,
-                use_carto_dark=use_carto_dark,
+                use_carto_tiles=use_carto_tiles,
+                dark_mode=dark_mode,
             )
             st.pydeck_chart(
                 hex_deck,
@@ -631,6 +803,7 @@ def main() -> None:
                 states_geojson=states_geojson,
                 metric_col=chosen_col,
                 metric_label=chosen_label,
+                dark_mode=dark_mode,
             )
             st.plotly_chart(fig_choro, width="stretch")
 

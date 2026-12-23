@@ -11,6 +11,7 @@ from pathlib import Path
 APP_TITLE = "AushadhiGrid"
 APP_SUBTITLE = "Mapping India's Public vs. Private Pharmacy Access"
 DARK_CANVAS_BG = "#0B1120"
+LIGHT_CANVAS_BG = "#F8FAFC"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DIR = BASE_DIR / "assets"
