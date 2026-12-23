@@ -33,6 +33,7 @@ ENRICHED_PARQUET = PRIVATE_DIR / "unified_pharmacies_enriched.parquet"
 CORE_PARQUET = PRIVATE_DIR / "unified_pharmacies.parquet"
 NIN_PARQUET = PRIVATE_DIR / "nin_facilities.parquet"
 NIN_KAGGLE_HANDLE = "suyashbaoney/nin-health-faclities-with-geo-code"
+JAN_AUSHADHI_KAGGLE_HANDLE = "suyashbaoney/pradhan-mantri-bhartiya-janaushadhi-kendras"
 
 # ---------------------------------------------------------------------------
 # External Open-Data Sources

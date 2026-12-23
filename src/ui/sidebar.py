@@ -18,14 +18,13 @@ from src.config import (
     WEALTH_BAND_COLORS,
     rgba_to_hex,
 )
-from src.data_loader import DataSource
+from src.data_loader import DataSource, resolve_nin_parquet
 from src.ui.theme import inject_theme_css
 
 ALL_LAYER_OPTIONS = [
     "State Borders",
     "District Borders (when state selected)",
     "Pharmacy Pins",
-    "Govt Health Facilities (NIN)",
     "Relative Wealth Index (RWI)",
     "Settlement Zones (DEGURBA)",
     "Slum Boundaries (City Deep-Dive)",
@@ -34,7 +33,6 @@ DEFAULT_LAYERS = [
     "State Borders",
     "District Borders (when state selected)",
     "Pharmacy Pins",
-    "Govt Health Facilities (NIN)",
 ]
 
 
@@ -43,6 +41,8 @@ class SidebarState:
     dark_mode: bool
     use_carto_tiles: bool
     visible_layers: set[str]
+    show_nin: bool
+    nin_parquet_path: str | None
     city_deep_dive: str
     selected_state: str
     selected_district: str
@@ -74,7 +74,6 @@ def _reset_filters(
 def render_sidebar(
     source: DataSource,
     layer_status: dict[str, Any],
-    nin_parquet_path: str | None = None,
 ) -> SidebarState:
     """Render sidebar controls and return the active filter/layer state."""
     with st.sidebar:
@@ -106,6 +105,14 @@ def render_sidebar(
             default=DEFAULT_LAYERS,
         )
         visible_layers = set(visible_layers_list)
+
+        show_nin = st.toggle(
+            "Show Govt Health Facilities (NIN)",
+            value=False,
+            key="ag_show_nin",
+            help="Secondary reference layer: 165k+ government health facilities from NIN.",
+        )
+        nin_parquet_path = resolve_nin_parquet() if show_nin else None
 
         city_deep_dive = st.selectbox(
             "City Deep-Dive",
@@ -174,7 +181,7 @@ def render_sidebar(
             )
 
         selected_nin_types: list[str] | None = None
-        if "Govt Health Facilities (NIN)" in visible_layers and nin_parquet_path:
+        if show_nin and nin_parquet_path:
             nin_types = get_nin_facility_types(nin_parquet_path)
             chosen_nin = st.multiselect(
                 "Govt Facility Type (blank = all)",
@@ -226,7 +233,7 @@ def render_sidebar(
                 unsafe_allow_html=True,
             )
 
-        if "Govt Health Facilities (NIN)" in visible_layers and nin_parquet_path:
+        if show_nin and nin_parquet_path:
             st.markdown("#### Govt Facilities (NIN)")
             nin_legend = [
                 ("District / Major Hospital", NIN_FACILITY_COLORS["District Hospital"]),
@@ -259,6 +266,8 @@ def render_sidebar(
         dark_mode=dark_mode,
         use_carto_tiles=use_carto_tiles,
         visible_layers=visible_layers,
+        show_nin=show_nin,
+        nin_parquet_path=nin_parquet_path,
         city_deep_dive=city_deep_dive,
         selected_state=selected_state,
         selected_district=selected_district,

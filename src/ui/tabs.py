@@ -49,6 +49,7 @@ def render_explorer_tab(
             slum_geojson=slum_geojson,
             visible_layers=sidebar.visible_layers,
             nin_df=nin_df,
+            show_nin=sidebar.show_nin,
             view_state_dict=view_state,
             use_carto_tiles=sidebar.use_carto_tiles,
             dark_mode=sidebar.dark_mode,

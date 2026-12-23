@@ -30,7 +30,7 @@ def render_header(source: DataSource, layer_status: dict[str, Any], dark_mode: b
             "LOCAL_ENRICHED": "🟢 Local Enriched Parquet",
             "LOCAL_CORE": "🟢 Local Core Parquet",
             "KAGGLE": "🔵 Kaggle Private Dataset",
-            "DEMO": "🟡 Synthetic Demo Mode",
+            "KAGGLE_PUBLIC": "🟢 Kaggle Public (Jan Aushadhi Kendras)",
         }
         badge_text_col = "#CBD5E1" if dark_mode else "#334155"
         st.markdown(
@@ -42,7 +42,13 @@ def render_header(source: DataSource, layer_status: dict[str, Any], dark_mode: b
     for warn_msg in source.warnings:
         st.warning(warn_msg)
 
-    if source.mode == "DEMO":
+    if source.mode == "KAGGLE_PUBLIC":
+        st.info(
+            "**Jan Aushadhi Kendras Live (Public Kaggle Dataset)** — Showing verified Pradhan Mantri "
+            "Bhartiya Janaushadhi Kendras across India. Add `unified_pharmacies*.parquet` to `data/private/` "
+            "or configure `KAGGLE_DATASET_HANDLE` in `.streamlit/secrets.toml` to overlay private chains."
+        )
+    elif source.mode == "DEMO":
         st.info(
             "**Demo Mode Active** — Displaying 2,500 deterministic synthetic stores matching the exact "
             "production schema. To load real data, place `unified_pharmacies_enriched.parquet` (or "

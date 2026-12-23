@@ -1,26 +1,17 @@
-NIN_KAGGLE_HANDLE
+Wired suyashbaoney/pradhan-mantri-bhartiya-janaushadhi-kendras
 
-Integrated suyashbaoney/nin-health-faclities-with-geo-code to display Government Health Facilities on the map:
+Added Aushadhi Kendras filter (Jan Aushadhi Kendras (Public) vs All Stores):
 
-- config.py: Added NIN_KAGGLE_HANDLE and NIN_FACILITY_COLORS (Cyan for District/Major Hospitals, Sky for CHCs, Indigo for PHCs/UHCs, Soft Violet for SubCentres).
-- data_loader.py: Added resolve_nin_parquet(), which downloads the Kaggle dataset via kagglehub, strips PII/address columns (address, street, landline_number, etc.), filters to India's bounding box (6.0–38.0°N, 68.0–98.0°E), and caches a compact zstd Parquet containing only the 7 safe NIN columns (facility_name, facility_type, lat, lon, pincode, district, state).
-- analytics.py: Added cached get_nin_facility_types(...) and get_filtered_nin_facilities(...) with state/district/bbox/type filtering and deterministic downsampling at all-India zoom (18k cap all-India, 35k cap when zoomed into a state/city).
-- map_builder.py: Added Govt Health Facilities (NIN) to DEFAULT_LAYERS and Visible Layers.
-- sidebar.py: Added a Govt Facility Type (blank = all) filter and legend in the sidebar.
-- components.py: Rendered the nin_facilities ScatterplotLayer below pharmacy_pins with hover tooltips and click-to-inspect support in Selected Feature.
-- tabs.py: Added Govt Health Facilities (NIN) to DEFAULT_LAYERS and Visible Layers.
-- app.py: Added Govt Health Facilities (NIN) to DEFAULT_LAYERS and Visible Layers.
-
-Added a Govt Health Facilities (NIN) KPI card right above Total Stores in the Tab 1 right-hand panel:
-
-- src/analytics.py: Added cached count_filtered_nin_facilities(...) to return the exact total matching NIN facilities (before map downsampling).
-- src/ui/tabs.py & app.py: Passed nin_total_count and rendered st.metric("Govt Health Facilities (NIN)", ...) above Total Stores whenever the NIN layer is active.
-
+src/config.py: Added AUSHADHI_KENDRA_EMAIL and AUSHADHI_KENDRA_DATA_URL to make the public list easy to reference.
+src/analytics.py: Addedcached filtered_store_counts_by_pincode(...) with a new by_aushadhi_kendra parameter.
+src/ui/tabs.py & app.py: Added a new toggle card in Tab 1 (summary) to switch between Total Stores and Aushadhi Kendras, updating the KPI card, headline, and map/table subsets simultaneously.
 Verification
-- py_compile OK (16 files) across app.py, src/*.py, src/ui/*.py, and scripts/*.py.
-- NIN Parquet OK: 165552 total facilities | cols= 'facility_name', 'facility_type', 'lat', 'lon', 'pincode', 'district', 'state' (20 facility types).
-- Filtered NIN rows (all-India): 16555 | Deck layers: 'state_borders', 'nin_facilities', 'pharmacy_pins'.
-- Reload the Streamlit page (R) to see the Government Health Facilities layer live.
 
+All imports OK; py_compile passes on app.py, src/analytics.py, src/ui/tabs.py, src/ui/components.py, config.py, and data_loader.py.
+Filtered Aushadhi Kendras: 9120 (Jan 2026 dataset, all India).
+Verification
 
+Removed the synthetic/dummy demo data from the data pipeline:
 
+src/data_loader.py: Removed mock_data import and _get_demo_parquet_path() fallback from resolve_store_source(), so only real datasets (Local Parquet → Kaggle Private → Kaggle Public Jan Aushadhi Kendras) are ever loaded.
+app.py & src/ui/components.py: Added a clean st.error(...) + st.stop() guard if no real dataset is reachable and removed the DEMO mode badge.

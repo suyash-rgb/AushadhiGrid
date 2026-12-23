@@ -69,6 +69,7 @@ def build_multi_layer_deck(
     slum_geojson: dict[str, Any] | None,
     visible_layers: set[str],
     nin_df: pd.DataFrame | None = None,
+    show_nin: bool = False,
     view_state_dict: dict[str, float] | None = None,
     use_carto_tiles: bool = False,
     dark_mode: bool = True,
@@ -170,8 +171,8 @@ def build_multi_layer_deck(
             )
         )
 
-    # 5b. Govt Health Facilities (NIN)
-    if "Govt Health Facilities (NIN)" in visible_layers and nin_df is not None and not nin_df.empty:
+    # 5b. Govt Health Facilities (NIN) — secondary layer controlled by toggle
+    if show_nin and nin_df is not None and not nin_df.empty:
         layers.append(
             pdk.Layer(
                 "ScatterplotLayer",

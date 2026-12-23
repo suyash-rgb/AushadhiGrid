@@ -28,10 +28,10 @@ from src.config import (
     ENRICHED_PARQUET,
     FORBIDDEN_COLUMNS,
     INDIA_BOUNDS,
+    JAN_AUSHADHI_KAGGLE_HANDLE,
     NIN_KAGGLE_HANDLE,
     NIN_PARQUET,
 )
-from src.mock_data import generate_demo_stores
 
 
 @dataclass
@@ -117,13 +117,60 @@ def _find_best_parquet_in_dir(directory: Path) -> Path | None:
 
 
 @st.cache_resource(show_spinner=False)
-def _get_demo_parquet_path() -> str:
-    """Generate and persist the deterministic synthetic demo dataset in temp storage."""
-    tmp_path = Path(tempfile.gettempdir()) / "aushadhigrid_demo_pharmacies_v1.parquet"
-    df = generate_demo_stores(n_rows=2500, seed=42)
-    validate_columns(df.columns, source_name="synthetic demo dataset")
-    df.to_parquet(tmp_path, index=False, compression="zstd")
-    return str(tmp_path)
+def _get_jan_aushadhi_parquet_path() -> str | None:
+    """Download & normalize public Jan Aushadhi Kendras CSV into the 10-column schema."""
+    cached_pq = Path(tempfile.gettempdir()) / "aushadhigrid_jan_aushadhi_v1.parquet"
+    if cached_pq.exists():
+        return str(cached_pq)
+
+    token = _get_secret("KAGGLE_API_TOKEN")
+    dl_dir = Path(_download_kaggle_dataset(JAN_AUSHADHI_KAGGLE_HANDLE, token))
+    pq_files = sorted(dl_dir.rglob("*.parquet"))
+    if pq_files:
+        return str(pq_files[0])
+
+    csv_files = sorted(dl_dir.rglob("*.csv"))
+    if not csv_files:
+        return None
+
+    con = duckdb.connect(":memory:")
+    try:
+        con.execute(
+            """
+            COPY (
+                SELECT
+                    'pmbjk_' || LPAD(CAST(ROW_NUMBER() OVER () AS VARCHAR), 5, '0') AS store_id,
+                    'Jan Aushadhi' AS chain,
+                    'Public' AS sector,
+                    COALESCE(NULLIF(TRIM(CAST(kendra_name AS VARCHAR)), ''), 'Jan Aushadhi Kendra') AS store_name,
+                    CAST(latitude AS DOUBLE) AS lat,
+                    CAST(longitude AS DOUBLE) AS lon,
+                    COALESCE(CAST(pincode AS VARCHAR), '') AS pincode,
+                    COALESCE(TRIM(CAST(district AS VARCHAR)), '') AS city,
+                    COALESCE(TRIM(CAST(district AS VARCHAR)), '') AS district,
+                    CASE TRIM(CAST(state AS VARCHAR))
+                        WHEN 'Andaman And Nicobar Islands' THEN 'Andaman and Nicobar Islands'
+                        WHEN 'Jammu And Kashmir' THEN 'Jammu and Kashmir'
+                        WHEN 'The Dadra And Nagar Haveli And Daman And Diu' THEN 'Dadra and Nagar Haveli and Daman and Diu'
+                        ELSE TRIM(CAST(state AS VARCHAR))
+                    END AS state
+                FROM read_csv_auto(?, sample_size=20000)
+                WHERE latitude BETWEEN ? AND ?
+                  AND longitude BETWEEN ? AND ?
+            ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)
+            """,
+            [
+                str(csv_files[0]),
+                INDIA_BOUNDS["lat_min"],
+                INDIA_BOUNDS["lat_max"],
+                INDIA_BOUNDS["lon_min"],
+                INDIA_BOUNDS["lon_max"],
+                str(cached_pq),
+            ],
+        )
+    finally:
+        con.close()
+    return str(cached_pq)
 
 
 def _build_source(
@@ -145,8 +192,8 @@ def _build_source(
     )
 
 
-def resolve_store_source() -> DataSource:
-    """Resolve the active pharmacy dataset across Local -> Kaggle -> Demo tiers."""
+def resolve_store_source() -> DataSource | None:
+    """Resolve the active pharmacy dataset across Local -> Kaggle Private -> Kaggle Public."""
     warnings: list[str] = []
 
     # Tier 1: Local private Parquet
@@ -160,7 +207,7 @@ def resolve_store_source() -> DataSource:
             except Exception as exc:
                 warnings.append(f"Skipped `{candidate.name}`: {exc}")
 
-    # Tier 2: KaggleHub (private or public)
+    # Tier 2: KaggleHub (private or configured dataset)
     dataset_handle = _get_secret("KAGGLE_DATASET_HANDLE")
     token = _get_secret("KAGGLE_API_TOKEN")
     if dataset_handle:
@@ -181,14 +228,20 @@ def resolve_store_source() -> DataSource:
         except Exception as exc:
             warnings.append(f"Could not load Kaggle dataset `{dataset_handle}`: {exc}")
 
-    # Tier 3: Deterministic synthetic demo fallback
-    demo_path = _get_demo_parquet_path()
-    return _build_source(
-        demo_path,
-        mode="DEMO",
-        source_label="Synthetic Demo Dataset (2,500 stores)",
-        warnings=warnings,
-    )
+    # Tier 3: Public Jan Aushadhi Kendras Kaggle dataset
+    try:
+        ja_path = _get_jan_aushadhi_parquet_path()
+        if ja_path:
+            return _build_source(
+                ja_path,
+                mode="KAGGLE_PUBLIC",
+                source_label="Kaggle Public (Jan Aushadhi Kendras)",
+                warnings=warnings,
+            )
+    except Exception as exc:
+        warnings.append(f"Could not load public Jan Aushadhi dataset: {exc}")
+
+    return None
 
 
 def get_optional_nin_parquet() -> Path | None:

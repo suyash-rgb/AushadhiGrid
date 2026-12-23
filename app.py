@@ -11,7 +11,7 @@ from src.analytics import (
     get_filtered_stores,
 )
 from src.config import CITY_DEEP_DIVES, DEFAULT_VIEW, LOGO_PATH
-from src.data_loader import resolve_nin_parquet, resolve_store_source
+from src.data_loader import get_optional_nin_parquet, resolve_store_source
 from src.geo_layers import (
     compute_state_view,
     get_layer_availability,
@@ -41,11 +41,17 @@ st.set_page_config(
 
 def main() -> None:
     source = resolve_store_source()
+    if source is None:
+        st.error(
+            "No real pharmacy dataset could be loaded (local `data/private/` is empty and "
+            "Kaggle datasets could not be reached)."
+        )
+        st.stop()
     layer_status = get_layer_availability()
     states_geojson = load_india_states_geojson()
-    nin_path = resolve_nin_parquet()
 
-    sidebar = render_sidebar(source, layer_status, nin_parquet_path=nin_path)
+    sidebar = render_sidebar(source, layer_status)
+    nin_path = sidebar.nin_parquet_path or get_optional_nin_parquet()
     render_header(source, layer_status, dark_mode=sidebar.dark_mode)
 
     # Resolve camera view, optional bbox, and lazy-loaded layers
@@ -104,15 +110,15 @@ def main() -> None:
 
     nin_df = None
     nin_total_count = None
-    if "Govt Health Facilities (NIN)" in sidebar.visible_layers and nin_path:
+    if sidebar.show_nin and sidebar.nin_parquet_path:
         nin_max = 35000 if (sidebar.selected_state != "All" or bbox is not None) else 18000
         nin_total_count = count_filtered_nin_facilities(
-            nin_path,
+            sidebar.nin_parquet_path,
             filters,
             facility_types=sidebar.selected_nin_types,
         )
         nin_df = get_filtered_nin_facilities(
-            nin_path,
+            sidebar.nin_parquet_path,
             filters,
             facility_types=sidebar.selected_nin_types,
             max_points=nin_max,
