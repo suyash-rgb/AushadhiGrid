@@ -54,9 +54,6 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-if LOGO_PATH.exists():
-    st.logo(str(LOGO_PATH), size="large")
-
 def _inject_theme_css(dark_mode: bool) -> None:
     if dark_mode:
         app_bg = DARK_CANVAS_BG
