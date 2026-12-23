@@ -245,6 +245,111 @@ def filter_state_geojson(
     return {"type": "FeatureCollection", "features": matched}
 
 
+_DISTRICT_ALIASES: dict[str, str] = {
+    # Andaman & Nicobar
+    "south andamans": "south andaman",
+    # Andhra Pradesh
+    "ananthapuramu": "anantapur",
+    "sri potti sriramulu nellore": "s.p.s. nellore",
+    "y.s.r.": "y.s.r. kadapa",
+    # Arunachal Pradesh
+    "leparada": "lepa rada",
+    "dibang valley": "upper dibang valley",
+    # Assam
+    "kamrup metro": "kamrup metropolitan",
+    "marigaon": "morigaon",
+    "south salmara mancachar": "south salmara mankachar",
+    # Bihar
+    "kaimur (bhabua)": "kaimur",
+    "pashchim champaran": "west champaran",
+    "purbi champaran": "east champaran",
+    # Chhattisgarh
+    "balodabazar bhatapara": "baloda bazar",
+    "balrampur ramanujganj": "balrampur",
+    "bemetara": "bametara",
+    "gariyaband": "gariaband",
+    "korea": "koriya",
+    # Gujarat
+    "arvalli": "aravalli",
+    "banas kantha": "banaskantha",
+    "chhotaudepur": "chhota udaipur",
+    "dangs": "dang",
+    "kachchh": "kutch",
+    "mahesana": "mehsana",
+    "panch mahals": "panchmahal",
+    "sabar kantha": "sabarkantha",
+    # Haryana
+    "charki dadri": "charkhi dadri",
+    # Himachal Pradesh
+    "lahul and spiti": "lahaul and spiti",
+    # Jammu & Kashmir
+    "poonch": "punch",
+    "shopian": "shopiyan",
+    # Jharkhand
+    "east singhbum": "east singhbhum",
+    "sahebganj": "sahibganj",
+    # Karnataka
+    "davangere": "davanagere",
+    # Ladakh & Lakshadweep
+    "leh ladakh": "leh",
+    "lakshadweep district": "lakshadweep",
+    # Madhya Pradesh
+    "agar-malwa": "agar malwa",
+    "khandwa (east nimar)": "khandwa",
+    "khargone (west nimar)": "khargone",
+    "narmadapuram": "hoshangabad",
+    "narsimhapur": "narsinghpur",
+    # Maharashtra
+    "chhatrapati sambhajinagar": "aurangabad",
+    "dharashiv": "osmanabad",
+    "ahilyanagar": "ahmednagar",
+    # Meghalaya & Mizoram
+    "ri bhoi": "ribhoi",
+    "siaha": "saiha",
+    # Odisha
+    "anugul": "angul",
+    "baleshwar": "balasore",
+    "jagatsinghapur": "jagatsinghpur",
+    "jajapur": "jajpur",
+    "nabarangpur": "nabarangapur",
+    "sonepur": "subarnapur",
+    # Puducherry & Punjab
+    "pondicherry": "puducherry",
+    "s.a.s nagar": "s.a.s. nagar",
+    # Sikkim
+    "gangtok": "east sikkim",
+    "gyalshing": "west sikkim",
+    "mangan": "north sikkim",
+    "namchi": "south sikkim",
+    # Tamil Nadu
+    "kanniyakumari": "kanyakumari",
+    "the nilgiris": "nilgiris",
+    # Telangana
+    "jagitial": "jagtial",
+    "jangoan": "jangaon",
+    "kumuram bheem asifabad": "komaram bheem",
+    # Tripura
+    "sepahijala": "sipahijala",
+    "unakoti": "unokoti",
+    # Uttar Pradesh
+    "bara banki": "barabanki",
+    "kheri": "lakhimpur kheri",
+    "mahrajganj": "maharajganj",
+    # Uttarakhand
+    "rudra prayag": "rudraprayag",
+    "udam singh nagar": "udham singh nagar",
+    "uttar kashi": "uttarkashi",
+}
+
+
+def normalize_district_key(name: str) -> str:
+    """Normalize district names for matching store records against GeoJSON polygons."""
+    key = " ".join(str(name).strip().lower().split())
+    if key in _DISTRICT_ALIASES:
+        return _DISTRICT_ALIASES[key]
+    return key.replace("-", " ")
+
+
 def get_geojson_districts_for_state(
     states_geojson: dict[str, Any] | None,
     state_name: str,

@@ -28,6 +28,7 @@ from src.geo_layers import (
     compute_state_view,
     filter_state_geojson,
     get_geojson_districts_for_state,
+    normalize_district_key,
 )
 from src.map_builder import (
     build_hexagon_deck,
@@ -298,9 +299,24 @@ def render_state_deep_dive_tab(
         )
         st.metric("Share of India Stores", f"{share_pct:.1f}%")
         total_geo_dist = len(geo_districts) if geo_districts else state_kpis["covered_districts"]
+        geo_key_set = {normalize_district_key(d) for d in geo_districts}
+        data_key_set = (
+            {normalize_district_key(d) for d in dist_df["district"].tolist()}
+            if not dist_df.empty
+            else set()
+        )
+        matched_geo_count = len(geo_key_set & data_key_set) if geo_districts else state_kpis["covered_districts"]
+        extra_new_count = len(data_key_set - geo_key_set) if geo_districts else 0
+        dist_delta = (
+            f"{state_kpis['covered_districts']} in data (+{extra_new_count} newer)"
+            if extra_new_count > 0
+            else None
+        )
         st.metric(
-            "Districts Covered",
-            f"{state_kpis['covered_districts']} / {total_geo_dist}",
+            "Districts Covered (Mapped)",
+            f"{matched_geo_count} / {total_geo_dist}",
+            delta=dist_delta,
+            delta_color="off",
         )
         st.metric(
             "Public : Private Ratio",
@@ -330,17 +346,36 @@ def render_state_deep_dive_tab(
     st.markdown(f"#### District-Wise Breakdown — {chosen_state}")
     if geo_districts:
         base_dist = pd.DataFrame({"district": geo_districts})
+        base_dist["_key"] = base_dist["district"].map(normalize_district_key)
         if not dist_df.empty:
             dist_df_norm = dist_df.copy()
-            dist_df_norm["_key"] = dist_df_norm["district"].astype(str).str.strip().str.lower()
-            base_dist["_key"] = base_dist["district"].astype(str).str.strip().str.lower()
-            table_df = base_dist.merge(
-                dist_df_norm.drop(columns=["district"]),
-                on="_key",
-                how="left",
-            ).drop(columns=["_key"])
+            dist_df_norm["_key"] = dist_df_norm["district"].map(normalize_district_key)
+            dist_agg = (
+                dist_df_norm.groupby("_key", as_index=False)
+                .agg(
+                    total_stores=("total_stores", "sum"),
+                    public_count=("public_count", "sum"),
+                    private_count=("private_count", "sum"),
+                    unique_pincodes=("unique_pincodes", "sum"),
+                )
+            )
+            dist_agg["public_share_pct"] = (
+                100.0 * dist_agg["public_count"] / dist_agg["total_stores"].replace(0, pd.NA)
+            ).fillna(0.0).round(1)
+
+            table_df = base_dist.merge(dist_agg, on="_key", how="left")
+            # Append any newer districts present in data that aren't in the GeoJSON
+            unmatched = dist_df_norm.loc[~dist_df_norm["_key"].isin(set(base_dist["_key"]))].copy()
+            if not unmatched.empty:
+                unmatched["district"] = unmatched["district"].astype(str) + " (new)"
+                table_df = pd.concat(
+                    [table_df.drop(columns=["_key"]), unmatched.drop(columns=["_key"])],
+                    ignore_index=True,
+                )
+            else:
+                table_df = table_df.drop(columns=["_key"])
         else:
-            table_df = base_dist.copy()
+            table_df = base_dist.drop(columns=["_key"]).copy()
             for col in ("total_stores", "public_count", "private_count", "public_share_pct", "unique_pincodes"):
                 table_df[col] = 0
         for col in ("total_stores", "public_count", "private_count", "unique_pincodes"):

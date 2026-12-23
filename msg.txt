@@ -1,12 +1,26 @@
-feat: State Deep-Dive table
+feat: state deep-dive, live Kaggle data, district fixes
 
-src/geo_layers.py: Added filter_state_geojson(...) and get_geojson_districts_for_state(...) to slice india_states.geojson in-memory to only the selected state's district polygons.
+- Live Kaggle Datasets & Zero-Synthetic Policy:
+  - Integrated suyashbaoney/pradhan-mantri-bhartiya-janaushadhi-kendras
+    (21,950 real Jan Aushadhi Kendras) into src/data_loader.py with
+    zero-PII column stripping, synthetic store_id generation, and
+    36-state/UT name normalization.
+  - Integrated suyashbaoney/nin-health-faclities-with-geo-code (165,552
+    govt health facilities) behind an opt-in sidebar toggle (OFF by
+    default) with a dedicated Govt Health Facilities (NIN) KPI card.
+  - Removed the synthetic/dummy demo data fallback from resolve_store_source().
 
-src/analytics.py: Added cached get_district_breakdown(...) returning per-district store counts, public/private split, public share %, and unique pincodes.
+- State Deep-Dive Tab (src/ui/tabs.py, src/charts.py, src/geo_layers.py):
+  - Added a dedicated State Deep-Dive tab with Pin Map (PyDeck) and
+    District Choropleth (Plotly) modes, state KPIs, Top 5 districts
+    chart, and downloadable District-Wise Breakdown table.
 
-src/charts.py: Added build_district_choropleth(...) to shade every district polygon inside the selected state.
-
-src/ui/tabs.py & app.py: Added render_state_deep_dive_tab(...) (@st.fragment) as the 📍 State Deep-Dive tab with:
-  - State/UT selector + Pin Map (PyDeck) / District Choropleth (Plotly) toggle + metric selector.
-  - State KPIs (State Stores, Share of India Stores %, Districts Covered, Public : Private Ratio) and Top 5 Districts bar chart.
-  - Full District-Wise Breakdown table (including 0-store districts) with CSV download.
+- District Mismatch Fix (e.g., MP 55/52, Maharashtra 36/35):
+  - Issue: Newer 2023+ districts (Maihar, Mauganj, Pandhurna, Mumbai
+    Suburban, etc.) and official renames/spellings (Narmadapuram vs
+    Hoshangabad, Chhatrapati Sambhajinagar vs Aurangabad, Dharashiv vs
+    Osmanabad, etc.) caused numerator > denominator counts and false 0s.
+  - Fix: Added pan-India _DISTRICT_ALIASES and normalize_district_key()
+    in src/geo_layers.py, aggregated choropleth/table joins by
+    normalized key, and updated the KPI card to Districts Covered
+    (Mapped) with a clear delta for newer unmapped districts.

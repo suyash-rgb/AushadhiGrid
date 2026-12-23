@@ -9,6 +9,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 from src.config import DARK_CANVAS_BG, LIGHT_CANVAS_BG
+from src.geo_layers import normalize_district_key
 
 
 def build_top_regions_bar_chart(
@@ -240,13 +241,30 @@ def build_district_choropleth(
                 "properties": props,
             }
         )
-        poly_rows.append({"_poly_id": poly_id, "district": dist_name, "_key": dist_name.lower()})
+        poly_rows.append(
+            {
+                "_poly_id": poly_id,
+                "district": dist_name,
+                "_key": normalize_district_key(dist_name),
+            }
+        )
 
     choro_geo = {"type": "FeatureCollection", "features": poly_features}
     full_df = pd.DataFrame(poly_rows)
     if district_df is not None and not district_df.empty:
         agg = district_df.copy()
-        agg["_key"] = agg["district"].astype(str).str.strip().str.lower()
+        agg["_key"] = agg["district"].map(normalize_district_key)
+        agg = (
+            agg.groupby("_key", as_index=False)
+            .agg(
+                total_stores=("total_stores", "sum"),
+                public_count=("public_count", "sum"),
+                private_count=("private_count", "sum"),
+            )
+        )
+        agg["public_share_pct"] = (
+            100.0 * agg["public_count"] / agg["total_stores"].replace(0, pd.NA)
+        ).fillna(0.0).round(1)
         merged = full_df.merge(
             agg[["_key", "total_stores", "public_count", "private_count", "public_share_pct"]],
             on="_key",
