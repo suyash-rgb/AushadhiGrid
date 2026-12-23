@@ -20,6 +20,7 @@ from src.config import (
     DARK_CANVAS_BG,
     DEFAULT_CHAIN_COLOR,
     DEFAULT_VIEW,
+    LOGO_PATH,
     SLUM_DISCLAIMER,
     WEALTH_BANDS,
     WEALTH_BAND_COLORS,
@@ -47,10 +48,13 @@ from src.map_builder import (
 # ---------------------------------------------------------------------------
 st.set_page_config(
     page_title="AushadhiGrid — India Pharmacy Access",
-    page_icon="🩺",
+    page_icon=str(LOGO_PATH) if LOGO_PATH.exists() else "🩺",
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+if LOGO_PATH.exists():
+    st.logo(str(LOGO_PATH), size="large")
 
 st.markdown(
     f"""
@@ -206,8 +210,16 @@ def main() -> None:
     # -----------------------------------------------------------------------
     header_col, badge_col = st.columns([3.5, 1.5])
     with header_col:
-        st.markdown(f"## {APP_TITLE}")
-        st.caption(APP_SUBTITLE)
+        if LOGO_PATH.exists():
+            logo_c, title_c = st.columns([0.08, 0.92], vertical_alignment="center")
+            with logo_c:
+                st.image(str(LOGO_PATH), width=56)
+            with title_c:
+                st.markdown(f"## {APP_TITLE}")
+                st.caption(APP_SUBTITLE)
+        else:
+            st.markdown(f"## {APP_TITLE}")
+            st.caption(APP_SUBTITLE)
     with badge_col:
         mode_labels = {
             "LOCAL_ENRICHED": "🟢 Local Enriched Parquet",

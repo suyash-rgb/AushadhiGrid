@@ -13,6 +13,8 @@ APP_SUBTITLE = "Mapping India's Public vs. Private Pharmacy Access"
 DARK_CANVAS_BG = "#0B1120"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+ASSETS_DIR = BASE_DIR / "assets"
+LOGO_PATH = ASSETS_DIR / "logo.png"
 DATA_DIR = BASE_DIR / "data"
 GEO_DIR = DATA_DIR / "geo"
 STATES_GEO_DIR = GEO_DIR / "states"
