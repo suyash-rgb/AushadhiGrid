@@ -194,3 +194,112 @@ def build_state_choropleth(
         font=dict(color=font_col),
     )
     return fig
+
+
+def build_district_choropleth(
+    district_df: pd.DataFrame,
+    state_geojson: dict[str, Any],
+    metric_col: str,
+    metric_label: str,
+    dark_mode: bool = True,
+) -> go.Figure:
+    """Build a district-level Plotly choropleth for a single state."""
+    canvas_bg = DARK_CANVAS_BG if dark_mode else LIGHT_CANVAS_BG
+    font_col = "#F1F5F9" if dark_mode else "#0F172A"
+    sub_col = "#CBD5E1" if dark_mode else "#334155"
+    line_col = "#475569" if dark_mode else "#94A3B8"
+    cb_bg = "rgba(15, 23, 42, 0.7)" if dark_mode else "rgba(255, 255, 255, 0.85)"
+
+    features = state_geojson.get("features", []) if state_geojson else []
+    if not features:
+        fig = go.Figure()
+        fig.update_layout(
+            paper_bgcolor=canvas_bg,
+            plot_bgcolor=canvas_bg,
+            font=dict(color=sub_col),
+            height=580,
+            annotations=[dict(text="No district polygons found for this state", showarrow=False)],
+        )
+        return fig
+
+    color_scale = "Emrld" if metric_col in {"public_count", "public_share_pct"} else "Tealgrn"
+    if metric_col == "private_count":
+        color_scale = "Oranges"
+
+    poly_features = []
+    poly_rows = []
+    for idx, feat in enumerate(features):
+        props = dict(feat.get("properties", {}))
+        poly_id = str(idx)
+        dist_name = str(props.get("district_name") or props.get("district") or "Unknown").strip()
+        props["_poly_id"] = poly_id
+        poly_features.append(
+            {
+                "type": feat.get("type", "Feature"),
+                "geometry": feat.get("geometry"),
+                "properties": props,
+            }
+        )
+        poly_rows.append({"_poly_id": poly_id, "district": dist_name, "_key": dist_name.lower()})
+
+    choro_geo = {"type": "FeatureCollection", "features": poly_features}
+    full_df = pd.DataFrame(poly_rows)
+    if district_df is not None and not district_df.empty:
+        agg = district_df.copy()
+        agg["_key"] = agg["district"].astype(str).str.strip().str.lower()
+        merged = full_df.merge(
+            agg[["_key", "total_stores", "public_count", "private_count", "public_share_pct"]],
+            on="_key",
+            how="left",
+        )
+    else:
+        merged = full_df.copy()
+        for c in ("total_stores", "public_count", "private_count", "public_share_pct"):
+            merged[c] = 0
+
+    merged[metric_col] = merged[metric_col].fillna(0)
+    merged["total_stores"] = merged["total_stores"].fillna(0).astype(int)
+    merged["public_count"] = merged["public_count"].fillna(0).astype(int)
+    merged["private_count"] = merged["private_count"].fillna(0).astype(int)
+    merged["public_share_pct"] = merged["public_share_pct"].fillna(0.0)
+
+    fig = px.choropleth(
+        merged,
+        geojson=choro_geo,
+        locations="_poly_id",
+        featureidkey="properties._poly_id",
+        color=metric_col,
+        color_continuous_scale=color_scale,
+        hover_name="district",
+        hover_data={
+            "_poly_id": False,
+            "_key": False,
+            "district": False,
+            "total_stores": ":,",
+            "public_count": ":,",
+            "private_count": ":,",
+            "public_share_pct": ":.1f",
+        },
+        labels={
+            "total_stores": "Total Stores",
+            "public_count": "Jan Aushadhi",
+            "private_count": "Private Chains",
+            "public_share_pct": "Public Share (%)",
+            metric_col: metric_label,
+        },
+    )
+    fig.update_geos(fitbounds="locations", visible=False, bgcolor=canvas_bg)
+    fig.update_traces(marker_line_color=line_col, marker_line_width=0.8)
+    fig.update_layout(
+        height=600,
+        margin=dict(l=0, r=0, t=12, b=0),
+        paper_bgcolor=canvas_bg,
+        plot_bgcolor=canvas_bg,
+        coloraxis_colorbar=dict(
+            title=dict(text=metric_label, font=dict(color=font_col, size=12)),
+            tickfont=dict(color=sub_col, size=11),
+            bgcolor=cb_bg,
+        ),
+        font=dict(color=font_col),
+    )
+    return fig

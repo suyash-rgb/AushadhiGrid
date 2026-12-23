@@ -303,6 +303,56 @@ def _get_top_regions_cached(
         con.close()
 
 
+def get_district_breakdown(
+    parquet_path: str,
+    state_name: str,
+    filters: dict[str, Any],
+    available_columns: tuple[str, ...] | list[str],
+) -> pd.DataFrame:
+    """Return per-district store metrics for a single state (cached)."""
+    state_filters = {
+        k: v for k, v in filters.items() if k not in {"district", "bbox"}
+    }
+    state_filters["state"] = state_name
+    return _get_district_breakdown_cached(
+        parquet_path, _freeze_filters(state_filters), tuple(available_columns)
+    )
+
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def _get_district_breakdown_cached(
+    parquet_path: str,
+    frozen_filters: tuple[tuple[str, Any], ...],
+    available_columns: tuple[str, ...],
+) -> pd.DataFrame:
+    fdict = {
+        k: (list(v) if k in {"chains", "zone_classes", "wealth_bands"} and v is not None else v)
+        for k, v in frozen_filters
+    }
+    where_sql, params = build_filter_clause(fdict, list(available_columns))
+    sql = f"""
+        SELECT
+            district,
+            COUNT(*) AS total_stores,
+            SUM(CASE WHEN sector = 'Public' THEN 1 ELSE 0 END) AS public_count,
+            SUM(CASE WHEN sector = 'Private' THEN 1 ELSE 0 END) AS private_count,
+            ROUND(
+                100.0 * SUM(CASE WHEN sector = 'Public' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0),
+                1
+            ) AS public_share_pct,
+            COUNT(DISTINCT pincode) AS unique_pincodes
+        FROM read_parquet(?)
+        {where_sql}
+        GROUP BY district
+        ORDER BY total_stores DESC, district ASC
+    """
+    con = _connect()
+    try:
+        return con.execute(sql, [parquet_path, *params]).df()
+    finally:
+        con.close()
+
+
 def get_state_choropleth_data(
     parquet_path: str,
     filters: dict[str, Any],

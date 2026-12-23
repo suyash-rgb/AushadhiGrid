@@ -216,6 +216,51 @@ def get_state_bbox(
     return (min(lats), max(lats), min(lons), max(lons))
 
 
+def filter_state_geojson(
+    states_geojson: dict[str, Any] | None,
+    state_name: str,
+) -> dict[str, Any] | None:
+    """Slice india_states.geojson in-memory to only the selected state's polygons."""
+    if not states_geojson or not state_name or state_name == "All":
+        return None
+    target_lower = state_name.strip().lower()
+    matched: list[dict[str, Any]] = []
+    for feat in states_geojson.get("features", []):
+        props = feat.get("properties", {})
+        if str(props.get("state_name", "")).strip().lower() == target_lower:
+            new_props = dict(props)
+            dist = new_props.get("district") or new_props.get("district_name") or state_name
+            new_props["district_name"] = str(dist).strip()
+            new_props["tooltip_title"] = new_props["district_name"]
+            new_props["tooltip_subtitle"] = f"{state_name} · District"
+            matched.append(
+                {
+                    "type": feat.get("type", "Feature"),
+                    "geometry": feat.get("geometry"),
+                    "properties": new_props,
+                }
+            )
+    if not matched:
+        return None
+    return {"type": "FeatureCollection", "features": matched}
+
+
+def get_geojson_districts_for_state(
+    states_geojson: dict[str, Any] | None,
+    state_name: str,
+) -> list[str]:
+    """Return sorted unique district names from india_states.geojson for a state."""
+    if not states_geojson or not state_name or state_name == "All":
+        return []
+    target_lower = state_name.strip().lower()
+    districts = {
+        str(feat.get("properties", {}).get("district") or feat.get("properties", {}).get("district_name") or "").strip()
+        for feat in states_geojson.get("features", [])
+        if str(feat.get("properties", {}).get("state_name", "")).strip().lower() == target_lower
+    }
+    return sorted(d for d in districts if d)
+
+
 @st.cache_data(show_spinner=False)
 def load_rwi_layer_data(
     max_points: int = 15000,

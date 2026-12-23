@@ -1,17 +1,12 @@
-Wired suyashbaoney/pradhan-mantri-bhartiya-janaushadhi-kendras
+feat: State Deep-Dive table
 
-Added Aushadhi Kendras filter (Jan Aushadhi Kendras (Public) vs All Stores):
+src/geo_layers.py: Added filter_state_geojson(...) and get_geojson_districts_for_state(...) to slice india_states.geojson in-memory to only the selected state's district polygons.
 
-src/config.py: Added AUSHADHI_KENDRA_EMAIL and AUSHADHI_KENDRA_DATA_URL to make the public list easy to reference.
-src/analytics.py: Addedcached filtered_store_counts_by_pincode(...) with a new by_aushadhi_kendra parameter.
-src/ui/tabs.py & app.py: Added a new toggle card in Tab 1 (summary) to switch between Total Stores and Aushadhi Kendras, updating the KPI card, headline, and map/table subsets simultaneously.
-Verification
+src/analytics.py: Added cached get_district_breakdown(...) returning per-district store counts, public/private split, public share %, and unique pincodes.
 
-All imports OK; py_compile passes on app.py, src/analytics.py, src/ui/tabs.py, src/ui/components.py, config.py, and data_loader.py.
-Filtered Aushadhi Kendras: 9120 (Jan 2026 dataset, all India).
-Verification
+src/charts.py: Added build_district_choropleth(...) to shade every district polygon inside the selected state.
 
-Removed the synthetic/dummy demo data from the data pipeline:
-
-src/data_loader.py: Removed mock_data import and _get_demo_parquet_path() fallback from resolve_store_source(), so only real datasets (Local Parquet → Kaggle Private → Kaggle Public Jan Aushadhi Kendras) are ever loaded.
-app.py & src/ui/components.py: Added a clean st.error(...) + st.stop() guard if no real dataset is reachable and removed the DEMO mode badge.
+src/ui/tabs.py & app.py: Added render_state_deep_dive_tab(...) (@st.fragment) as the 📍 State Deep-Dive tab with:
+  - State/UT selector + Pin Map (PyDeck) / District Choropleth (Plotly) toggle + metric selector.
+  - State KPIs (State Stores, Share of India Stores %, Districts Covered, Public : Private Ratio) and Top 5 Districts bar chart.
+  - Full District-Wise Breakdown table (including 0-store districts) with CSV download.

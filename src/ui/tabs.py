@@ -8,10 +8,27 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from src.analytics import get_state_choropleth_data, get_top_regions
-from src.charts import build_state_choropleth, build_top_regions_bar_chart
+from src.analytics import (
+    compute_kpis,
+    get_district_breakdown,
+    get_filter_options,
+    get_filtered_nin_facilities,
+    get_filtered_stores,
+    get_state_choropleth_data,
+    get_top_regions,
+)
+from src.charts import (
+    build_district_choropleth,
+    build_state_choropleth,
+    build_top_regions_bar_chart,
+)
 from src.config import SLUM_DISCLAIMER
 from src.data_loader import DataSource
+from src.geo_layers import (
+    compute_state_view,
+    filter_state_geojson,
+    get_geojson_districts_for_state,
+)
 from src.map_builder import (
     build_hexagon_deck,
     build_multi_layer_deck,
@@ -153,6 +170,207 @@ def render_explorer_tab(
 
         parsed_selection = parse_pydeck_selection(event)
         render_selection_card(parsed_selection, dark_mode=sidebar.dark_mode)
+
+
+@st.fragment
+def render_state_deep_dive_tab(
+    source: DataSource,
+    sidebar: SidebarState,
+    base_filters: dict[str, Any],
+    national_total_stores: int,
+    states_geojson: dict[str, Any] | None,
+) -> None:
+    """Tab: Dedicated State-Wise Map & District Statistics (isolated fragment)."""
+    opts = get_filter_options(source.parquet_path, tuple(source.columns), selected_state="All")
+    available_states = opts["states"]
+    if not available_states:
+        st.info("No states available under the current dataset.")
+        return
+
+    default_state = (
+        sidebar.selected_state
+        if sidebar.selected_state != "All" and sidebar.selected_state in available_states
+        else available_states[0]
+    )
+
+    ctrl_c1, ctrl_c2, ctrl_c3 = st.columns([1.4, 1.3, 1.3])
+    with ctrl_c1:
+        chosen_state = st.selectbox(
+            "Select State / UT",
+            options=available_states,
+            index=available_states.index(default_state),
+            key="ag_state_tab_select",
+        )
+    with ctrl_c2:
+        view_mode = st.radio(
+            "State Map Mode",
+            options=["Pin Map (PyDeck)", "District Choropleth (Plotly)"],
+            horizontal=True,
+            key="ag_state_tab_view",
+        )
+    with ctrl_c3:
+        metric_options = {
+            "Total Stores": "total_stores",
+            "Jan Aushadhi Count": "public_count",
+            "Private Chains Count": "private_count",
+            "Public Share %": "public_share_pct",
+        }
+        chosen_metric_label = st.selectbox(
+            "Choropleth Metric",
+            options=list(metric_options.keys()),
+            disabled=(view_mode == "Pin Map (PyDeck)"),
+            key="ag_state_tab_metric",
+        )
+        chosen_metric_col = metric_options[chosen_metric_label]
+
+    state_filters = {
+        k: v for k, v in base_filters.items() if k not in {"district", "bbox"}
+    }
+    state_filters["state"] = chosen_state
+
+    state_kpis = compute_kpis(source.parquet_path, state_filters, tuple(source.columns))
+    state_geo = filter_state_geojson(states_geojson, chosen_state)
+    geo_districts = get_geojson_districts_for_state(states_geojson, chosen_state)
+    dist_df = get_district_breakdown(
+        source.parquet_path, chosen_state, state_filters, tuple(source.columns)
+    )
+
+    map_col, panel_col = st.columns([3.0, 1])
+
+    with map_col:
+        if view_mode == "Pin Map (PyDeck)":
+            state_stores = get_filtered_stores(
+                source.parquet_path, state_filters, tuple(source.columns)
+            )
+            state_nin_df = (
+                get_filtered_nin_facilities(
+                    sidebar.nin_parquet_path,
+                    state_filters,
+                    facility_types=sidebar.selected_nin_types,
+                    max_points=35000,
+                )
+                if sidebar.show_nin and sidebar.nin_parquet_path
+                else None
+            )
+            state_view = compute_state_view(chosen_state, states_geojson)
+            state_deck = build_multi_layer_deck(
+                stores_df=state_stores,
+                states_geojson=state_geo,
+                districts_geojson=state_geo,
+                rwi_df=None,
+                degurba_geojson=None,
+                slum_geojson=None,
+                visible_layers={"State Borders", "District Borders (when state selected)", "Pharmacy Pins"},
+                nin_df=state_nin_df,
+                show_nin=sidebar.show_nin,
+                view_state_dict=state_view,
+                use_carto_tiles=sidebar.use_carto_tiles,
+                dark_mode=sidebar.dark_mode,
+            )
+            st.pydeck_chart(
+                state_deck,
+                width="stretch",
+                height=620,
+                key="state_deep_dive_map",
+            )
+            st.caption(
+                f"{chosen_state}: {len(state_stores):,} stores across {len(geo_districts)} mapped districts"
+            )
+        else:
+            if state_geo is None:
+                st.warning("India GeoJSON not found. Run `python scripts/fetch_geo_layers.py --skip-rwi`.")
+            else:
+                fig_dist = build_district_choropleth(
+                    district_df=dist_df,
+                    state_geojson=state_geo,
+                    metric_col=chosen_metric_col,
+                    metric_label=chosen_metric_label,
+                    dark_mode=sidebar.dark_mode,
+                )
+                st.plotly_chart(fig_dist, width="stretch")
+
+    with panel_col:
+        st.metric(f"{chosen_state} Stores", f"{state_kpis['total_stores']:,}")
+        share_pct = (
+            (state_kpis["total_stores"] / national_total_stores) * 100.0
+            if national_total_stores > 0
+            else 0.0
+        )
+        st.metric("Share of India Stores", f"{share_pct:.1f}%")
+        total_geo_dist = len(geo_districts) if geo_districts else state_kpis["covered_districts"]
+        st.metric(
+            "Districts Covered",
+            f"{state_kpis['covered_districts']} / {total_geo_dist}",
+        )
+        st.metric(
+            "Public : Private Ratio",
+            state_kpis["ratio_str"],
+            delta=f"{state_kpis['public_count']:,} Public · {state_kpis['private_count']:,} Private",
+            delta_color="off",
+        )
+        top_dist_df = get_top_regions(
+            source.parquet_path,
+            state_filters,
+            tuple(source.columns),
+            group_by="district",
+            metric="store_count",
+            limit=5,
+        )
+        st.plotly_chart(
+            build_top_regions_bar_chart(
+                top_dist_df,
+                metric="store_count",
+                title=f"Top 5 Districts — {chosen_state}",
+                dark_mode=sidebar.dark_mode,
+            ),
+            width="stretch",
+        )
+
+    # Full District Breakdown Table (including 0-store districts)
+    st.markdown(f"#### District-Wise Breakdown — {chosen_state}")
+    if geo_districts:
+        base_dist = pd.DataFrame({"district": geo_districts})
+        if not dist_df.empty:
+            dist_df_norm = dist_df.copy()
+            dist_df_norm["_key"] = dist_df_norm["district"].astype(str).str.strip().str.lower()
+            base_dist["_key"] = base_dist["district"].astype(str).str.strip().str.lower()
+            table_df = base_dist.merge(
+                dist_df_norm.drop(columns=["district"]),
+                on="_key",
+                how="left",
+            ).drop(columns=["_key"])
+        else:
+            table_df = base_dist.copy()
+            for col in ("total_stores", "public_count", "private_count", "public_share_pct", "unique_pincodes"):
+                table_df[col] = 0
+        for col in ("total_stores", "public_count", "private_count", "unique_pincodes"):
+            table_df[col] = table_df[col].fillna(0).astype(int)
+        table_df["public_share_pct"] = table_df["public_share_pct"].fillna(0.0)
+        table_df = table_df.sort_values(
+            by=["total_stores", "district"], ascending=[False, True]
+        ).reset_index(drop=True)
+    else:
+        table_df = dist_df
+
+    st.dataframe(
+        table_df,
+        width="stretch",
+        hide_index=True,
+        column_config={
+            "district": "District",
+            "total_stores": st.column_config.NumberColumn("Total Stores", format="%d"),
+            "public_count": st.column_config.NumberColumn("Jan Aushadhi", format="%d"),
+            "private_count": st.column_config.NumberColumn("Private Chains", format="%d"),
+            "public_share_pct": st.column_config.NumberColumn("Public Share %", format="%.1f%%"),
+            "unique_pincodes": st.column_config.NumberColumn("Pincodes", format="%d"),
+        },
+    )
+    st.download_button(
+        label=f"Download {chosen_state} District Stats (CSV)",
+        data=table_df.to_csv(index=False).encode("utf-8"),
+        file_name=f"aushadhigrid_{chosen_state.lower().replace(' ', '_')}_districts.csv",
+        mime="text/csv",
+    )
 
 
 @st.fragment

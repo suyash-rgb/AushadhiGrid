@@ -29,6 +29,7 @@ from src.ui.tabs import (
     render_density_tab,
     render_explorer_tab,
     render_roadmap_tab,
+    render_state_deep_dive_tab,
 )
 
 st.set_page_config(
@@ -125,11 +126,17 @@ def main() -> None:
         )
 
     kpis = compute_kpis(source.parquet_path, filters, source.columns)
+    national_kpis = compute_kpis(
+        source.parquet_path,
+        {k: v for k, v in filters.items() if k not in {"state", "district", "bbox"}},
+        source.columns,
+    )
     stores_df = get_filtered_stores(source.parquet_path, filters, source.columns)
 
-    tab_explorer, tab_3d, tab_choropleth, tab_roadmap = st.tabs(
+    tab_explorer, tab_state, tab_3d, tab_choropleth, tab_roadmap = st.tabs(
         [
             "🗺️ Multi-Layer Explorer",
+            "📍 State Deep-Dive",
             "⬢ 3D Access Density",
             "🇮🇳 Regional Choropleth",
             "🧪 Analytical Modules (Roadmap)",
@@ -151,6 +158,15 @@ def main() -> None:
             view_state=view_state,
             nin_df=nin_df,
             nin_total_count=nin_total_count,
+        )
+
+    with tab_state:
+        render_state_deep_dive_tab(
+            source=source,
+            sidebar=sidebar,
+            base_filters=filters,
+            national_total_stores=national_kpis["total_stores"],
+            states_geojson=states_geojson,
         )
 
     with tab_3d:
