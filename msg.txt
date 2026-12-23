@@ -1,0 +1,39 @@
+Add AushadhiGrid Phase 1 geospatial baseline
+
+Implement the modular Phase 1 baseline for AushadhiGrid (Mapping India's
+Public vs. Private Pharmacy Access):
+
+- Project & Dependency Hygiene:
+  - Added lightweight runtime requirements.txt and offline geospatial
+    ETL requirements-etl.txt, keeping pyproject.toml and uv.lock synced.
+  - Configured dark-first theme in .streamlit/config.toml and added
+    .streamlit/secrets.toml.example for private Kaggle credentials.
+  - Updated .gitignore to exclude raw/private data, secrets, and local docs.
+
+- Core Package (src/):
+  - config.py: 10-column core schema, 5 optional enriched columns, NIN
+    placeholder schema, FORBIDDEN_COLUMNS privacy guardrail, chain RGBA
+    palette, India bounds, and state slug normalization.
+  - mock_data.py: Deterministic synthetic store generator (2,500 rows,
+    seed=42) matching the production schema for immediate demo mode.
+  - data_loader.py: 3-tier loader (Local Parquet -> KaggleHub -> Demo)
+    with DuckDB DESCRIBE schema and PII validation.
+  - geo_layers.py: State boundary loader, on-demand jsDelivr district
+    boundary fetcher/cache, lazy DuckDB RWI loader, and DEGURBA/slum
+    layer loaders.
+  - analytics.py: Parameterized DuckDB SQL engine for KPIs, cascading
+    filters, top-5 rankings, and state choropleth aggregations.
+  - map_builder.py: Bottom-to-top PyDeck multi-layer stack defaulting to
+    offline unified Indian borders (map_provider=None) with Carto Dark
+    toggle, 3D HexagonLayer, unified tooltips, and safe selection parsing.
+  - charts.py: Dark-theme Plotly horizontal bar chart and state-level
+    choropleth supporting both state and district-backed GeoJSONs.
+
+- Scripts & Dashboard:
+  - scripts/fetch_geo_layers.py: Downloads India state/UT GeoJSON
+    (data/geo/india_states.geojson, 760 features, normalized state_name)
+    and optional Meta RWI CSV -> Parquet.
+  - scripts/enrich_spatial.py: Offline GeoPandas + scipy cKDTree spatial
+    enrichment pipeline for DEGURBA, RWI, and 500 m municipal slum buffers.
+  - app.py: 4-tab Streamlit UI (Multi-Layer Explorer, 3D Access Density,
+    Regional Choropleth, and Phase 2 Analytical Modules roadmap).

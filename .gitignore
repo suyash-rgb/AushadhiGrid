@@ -19,6 +19,19 @@ env/
 .env
 .vscode/
 .idea/
+.DS_Store
+Thumbs.db
+
+# Data & Privacy Guardrails
+data/raw/*
+!data/raw/.gitkeep
+data/private/*
+!data/private/.gitkeep
+data/geo/states/*
+*.csv
+*.parquet
+!data/public/*.parquet
+!data/geo/*.parquet
 
 # Local docs / notes
 AushadhiGrid Brainstorming.docx

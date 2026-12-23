@@ -1,0 +1,194 @@
+"""3-tier pharmacy dataset loader with DuckDB schema & privacy validation.
+
+Resolution order:
+1. Local private Parquet:
+   - data/private/unified_pharmacies_enriched.parquet
+   - data/private/unified_pharmacies.parquet
+2. Kaggle dataset via kagglehub (using KAGGLE_API_TOKEN & KAGGLE_DATASET_HANDLE
+   from Streamlit Secrets or environment variables).
+3. Deterministic synthetic demo dataset fallback (written to a temporary Parquet
+   file so DuckDB exercises the exact same query path as production).
+"""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterable
+
+import duckdb
+import streamlit as st
+
+from src.config import (
+    CORE_COLUMNS,
+    CORE_PARQUET,
+    ENRICHED_COLUMNS,
+    ENRICHED_PARQUET,
+    FORBIDDEN_COLUMNS,
+    NIN_PARQUET,
+)
+from src.mock_data import generate_demo_stores
+
+
+@dataclass
+class DataSource:
+    parquet_path: str
+    mode: str  # "LOCAL_ENRICHED" | "LOCAL_CORE" | "KAGGLE" | "DEMO"
+    source_label: str
+    columns: list[str]
+    has_enriched_cols: bool
+    warnings: list[str] = field(default_factory=list)
+
+
+def validate_columns(columns: Iterable[str], source_name: str = "dataset") -> list[str]:
+    """Validate required core columns and fail fast if any forbidden column exists."""
+    col_list = list(columns)
+    lower_map = {c.lower(): c for c in col_list}
+
+    forbidden_found = sorted(FORBIDDEN_COLUMNS.intersection(lower_map.keys()))
+    if forbidden_found:
+        orig = [lower_map[k] for k in forbidden_found]
+        raise ValueError(
+            f"Privacy/schema guardrail triggered in {source_name}: "
+            f"forbidden column(s) detected: {', '.join(orig)}. "
+            "Remove PII / disallowed columns before loading into AushadhiGrid."
+        )
+
+    missing_core = [c for c in CORE_COLUMNS if c not in col_list]
+    if missing_core:
+        raise ValueError(
+            f"Schema mismatch in {source_name}: missing required column(s): "
+            f"{', '.join(missing_core)}."
+        )
+
+    return col_list
+
+
+def inspect_parquet_columns(parquet_path: Path | str) -> list[str]:
+    """Read column names from a Parquet file via DuckDB without loading rows."""
+    con = duckdb.connect(":memory:")
+    try:
+        desc = con.execute(
+            "DESCRIBE SELECT * FROM read_parquet(?)", [str(parquet_path)]
+        ).fetchall()
+        return [row[0] for row in desc]
+    finally:
+        con.close()
+
+
+def _get_secret(key: str) -> str | None:
+    """Safely read a key from environment variables or st.secrets without crashing."""
+    env_val = os.environ.get(key)
+    if env_val:
+        return env_val
+    try:
+        val = st.secrets.get(key)
+        return str(val) if val else None
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def _download_kaggle_dataset(dataset_handle: str, token: str | None) -> str:
+    """Download a Kaggle dataset via kagglehub and return the local path."""
+    if token:
+        os.environ["KAGGLE_API_TOKEN"] = token
+    import kagglehub
+
+    return str(kagglehub.dataset_download(dataset_handle))
+
+
+def _find_best_parquet_in_dir(directory: Path) -> Path | None:
+    """Prefer enriched parquet over core parquet when scanning a downloaded folder."""
+    parquet_files = sorted(directory.rglob("*.parquet"))
+    if not parquet_files:
+        return None
+    for candidate in parquet_files:
+        if "enriched" in candidate.name.lower():
+            return candidate
+    for candidate in parquet_files:
+        if "unified_pharmacies" in candidate.name.lower():
+            return candidate
+    return parquet_files[0]
+
+
+@st.cache_resource(show_spinner=False)
+def _get_demo_parquet_path() -> str:
+    """Generate and persist the deterministic synthetic demo dataset in temp storage."""
+    tmp_path = Path(tempfile.gettempdir()) / "aushadhigrid_demo_pharmacies_v1.parquet"
+    df = generate_demo_stores(n_rows=2500, seed=42)
+    validate_columns(df.columns, source_name="synthetic demo dataset")
+    df.to_parquet(tmp_path, index=False, compression="zstd")
+    return str(tmp_path)
+
+
+def _build_source(
+    parquet_path: Path | str,
+    mode: str,
+    source_label: str,
+    warnings: list[str] | None = None,
+) -> DataSource:
+    cols = inspect_parquet_columns(parquet_path)
+    validate_columns(cols, source_name=source_label)
+    has_enriched = any(c in cols for c in ENRICHED_COLUMNS)
+    return DataSource(
+        parquet_path=str(parquet_path),
+        mode=mode,
+        source_label=source_label,
+        columns=cols,
+        has_enriched_cols=has_enriched,
+        warnings=list(warnings or []),
+    )
+
+
+def resolve_store_source() -> DataSource:
+    """Resolve the active pharmacy dataset across Local -> Kaggle -> Demo tiers."""
+    warnings: list[str] = []
+
+    # Tier 1: Local private Parquet
+    for candidate, mode, label in [
+        (ENRICHED_PARQUET, "LOCAL_ENRICHED", "Local Enriched Parquet"),
+        (CORE_PARQUET, "LOCAL_CORE", "Local Core Parquet"),
+    ]:
+        if candidate.exists():
+            try:
+                return _build_source(candidate, mode=mode, source_label=label, warnings=warnings)
+            except Exception as exc:
+                warnings.append(f"Skipped `{candidate.name}`: {exc}")
+
+    # Tier 2: KaggleHub (private or public)
+    dataset_handle = _get_secret("KAGGLE_DATASET_HANDLE")
+    token = _get_secret("KAGGLE_API_TOKEN")
+    if dataset_handle:
+        try:
+            dl_dir = Path(_download_kaggle_dataset(dataset_handle, token))
+            pq_path = _find_best_parquet_in_dir(dl_dir)
+            if pq_path is None:
+                warnings.append(
+                    f"Kaggle dataset `{dataset_handle}` downloaded, but no `.parquet` file was found."
+                )
+            else:
+                return _build_source(
+                    pq_path,
+                    mode="KAGGLE",
+                    source_label=f"Kaggle ({dataset_handle})",
+                    warnings=warnings,
+                )
+        except Exception as exc:
+            warnings.append(f"Could not load Kaggle dataset `{dataset_handle}`: {exc}")
+
+    # Tier 3: Deterministic synthetic demo fallback
+    demo_path = _get_demo_parquet_path()
+    return _build_source(
+        demo_path,
+        mode="DEMO",
+        source_label="Synthetic Demo Dataset (2,500 stores)",
+        warnings=warnings,
+    )
+
+
+def get_optional_nin_parquet() -> Path | None:
+    """Return path to optional NIN health facilities Parquet if available."""
+    return NIN_PARQUET if NIN_PARQUET.exists() else None
