@@ -26,6 +26,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -38,6 +39,7 @@ from src.config import (  # noqa: E402
     GEO_DIR,
     INDIA_BOUNDS,
     INDIA_RWI_PARQUET,
+    INDIA_RWI_ZONES_GEOJSON,
     INDIA_STATES_GEOJSON,
     INDIA_STATES_SIMPLIFIED_GEOJSON,
     INDIA_STATES_URL,
@@ -145,9 +147,114 @@ def _simplify_states(src_path: Path, dst_path: Path, tolerance: float = 0.015) -
     print(f"[states] Saved simplified: {dst_path} ({_format_mb(dst_path)})")
 
 
+def _pip_ring(px: np.ndarray, py: np.ndarray, ring: np.ndarray) -> np.ndarray:
+    """Vectorized ray-casting point-in-polygon test for a single GeoJSON ring."""
+    xs = ring[:, 0]
+    ys = ring[:, 1]
+    x1, y1 = xs[:-1], ys[:-1]
+    x2, y2 = xs[1:], ys[1:]
+    cond = (y1 > py[:, None]) != (y2 > py[:, None])
+    denom = np.where(y2 != y1, y2 - y1, 1e-12)
+    x_int = (x2 - x1) * (py[:, None] - y1) / denom + x1
+    crossings = cond & (px[:, None] < x_int)
+    return (crossings.sum(axis=1) % 2) == 1
+
+
+def _clip_and_aggregate_rwi_polygons(
+    df: pd.DataFrame,
+    states_geojson_path: Path,
+) -> tuple[pd.DataFrame, dict]:
+    """Clip RWI points strictly to India polygons and build district socio-economic GeoJSON."""
+    with states_geojson_path.open("r", encoding="utf-8") as f:
+        geojson = json.load(f)
+
+    pts_lon = df["longitude"].to_numpy(dtype=np.float64)
+    pts_lat = df["latitude"].to_numpy(dtype=np.float64)
+    rwi_vals = df["rwi"].to_numpy(dtype=np.float64)
+    n_pts = len(pts_lon)
+
+    inside_any = np.zeros(n_pts, dtype=bool)
+    dist_means: list[float | None] = []
+
+    print("[rwi] Clipping points strictly to India polygons (pure-NumPy ray-casting) ...")
+    for feat in geojson.get("features", []):
+        geom = feat.get("geometry", {})
+        gtype = geom.get("type")
+        coords = geom.get("coordinates", [])
+        polys = [coords] if gtype == "Polygon" else (coords if gtype == "MultiPolygon" else [])
+
+        feat_mask = np.zeros(n_pts, dtype=bool)
+        for poly in polys:
+            if not poly:
+                continue
+            outer = np.asarray(poly[0], dtype=np.float64)
+            minx, miny = outer[:, 0].min(), outer[:, 1].min()
+            maxx, maxy = outer[:, 0].max(), outer[:, 1].max()
+            cand_idx = np.where(
+                (pts_lon >= minx)
+                & (pts_lon <= maxx)
+                & (pts_lat >= miny)
+                & (pts_lat <= maxy)
+            )[0]
+            if len(cand_idx) == 0:
+                continue
+            hit_idx = cand_idx[_pip_ring(pts_lon[cand_idx], pts_lat[cand_idx], outer)]
+            if len(hit_idx) > 0 and len(poly) > 1:
+                for hole_coords in poly[1:]:
+                    hole = np.asarray(hole_coords, dtype=np.float64)
+                    hit_idx = hit_idx[~_pip_ring(pts_lon[hit_idx], pts_lat[hit_idx], hole)]
+            feat_mask[hit_idx] = True
+
+        inside_any |= feat_mask
+        dist_means.append(float(rwi_vals[feat_mask].mean()) if feat_mask.any() else None)
+
+    clipped_df = df.loc[inside_any].copy()
+    print(f"[rwi] Polygon clip kept {len(clipped_df):,} / {n_pts:,} rows strictly inside India.")
+
+    # Assign 5 quantile wealth bands across India-clipped points
+    clipped_df["wealth_band"] = pd.qcut(
+        clipped_df["rwi"],
+        q=5,
+        labels=WEALTH_BANDS,
+        duplicates="drop",
+    ).astype(str)
+
+    # Compute quantile thresholds for district-level socio-economic polygons
+    valid_means = pd.Series([m for m in dist_means if m is not None], dtype="float64")
+    if not valid_means.empty:
+        _, bins = pd.qcut(valid_means, q=5, retbins=True, duplicates="drop")
+        bins[0] = -float("inf")
+        bins[-1] = float("inf")
+    else:
+        bins = [-float("inf"), float("inf")]
+
+    zone_features = []
+    for feat, mean_val in zip(geojson.get("features", []), dist_means):
+        props = dict(feat.get("properties", {}))
+        if mean_val is None:
+            band = "Middle"
+            rwi_rounded = None
+        else:
+            band_idx = int(np.searchsorted(bins[1:-1], mean_val, side="right"))
+            band = WEALTH_BANDS[min(band_idx, len(WEALTH_BANDS) - 1)]
+            rwi_rounded = round(mean_val, 4)
+        props["rwi_mean"] = rwi_rounded
+        props["wealth_band"] = band
+        zone_features.append(
+            {
+                "type": feat.get("type", "Feature"),
+                "geometry": feat.get("geometry"),
+                "properties": props,
+            }
+        )
+
+    zones_geojson = {"type": "FeatureCollection", "features": zone_features}
+    return clipped_df, zones_geojson
+
+
 def fetch_meta_rwi(states_geojson_path: Path, force: bool = False) -> Path | None:
-    """Download Meta Relative Wealth Index CSV, clip to India, and save as Parquet."""
-    if INDIA_RWI_PARQUET.exists() and not force:
+    """Download Meta Relative Wealth Index CSV, clip to India polygons, and save Parquet + GeoJSON."""
+    if INDIA_RWI_PARQUET.exists() and INDIA_RWI_ZONES_GEOJSON.exists() and not force:
         print(f"[rwi] Already exists: {INDIA_RWI_PARQUET} ({_format_mb(INDIA_RWI_PARQUET)})")
         return INDIA_RWI_PARQUET
 
@@ -167,41 +274,14 @@ def fetch_meta_rwi(states_geojson_path: Path, force: bool = False) -> Path | Non
     df = df[["latitude", "longitude", "rwi"]].dropna()
     before = len(df)
 
-    # Filter to India bounding box
+    # Filter to India bounding box first
     mask = df["latitude"].between(INDIA_BOUNDS["lat_min"], INDIA_BOUNDS["lat_max"]) & df[
         "longitude"
     ].between(INDIA_BOUNDS["lon_min"], INDIA_BOUNDS["lon_max"])
     df = df.loc[mask].copy()
     print(f"[rwi] Bounding-box filter kept {len(df):,} / {before:,} rows.")
 
-    # Optional polygon clipping against dissolved India states boundary
-    try:
-        import geopandas as gpd
-
-        print("[rwi] GeoPandas detected — clipping points to dissolved India boundary ...")
-        states_gdf = gpd.read_file(states_geojson_path)
-        india_poly = states_gdf.dissolve()
-        pts_gdf = gpd.GeoDataFrame(
-            df,
-            geometry=gpd.points_from_xy(df["longitude"], df["latitude"]),
-            crs="EPSG:4326",
-        )
-        clipped = gpd.sjoin(pts_gdf, india_poly[["geometry"]], how="inner", predicate="within")
-        df = pd.DataFrame(clipped[["latitude", "longitude", "rwi"]])
-        print(f"[rwi] Polygon clip kept {len(df):,} rows strictly inside India.")
-    except ImportError:
-        print(
-            "[rwi] Note: `geopandas` not installed — used bounding-box clipping only. "
-            "Install `requirements-etl.txt` and re-run with `--force` for exact polygon clipping."
-        )
-
-    # Assign 5 quantile wealth bands
-    df["wealth_band"] = pd.qcut(
-        df["rwi"],
-        q=5,
-        labels=WEALTH_BANDS,
-        duplicates="drop",
-    ).astype(str)
+    df, zones_geojson = _clip_and_aggregate_rwi_polygons(df, states_geojson_path)
 
     df["latitude"] = df["latitude"].astype("float32")
     df["longitude"] = df["longitude"].astype("float32")
@@ -209,6 +289,13 @@ def fetch_meta_rwi(states_geojson_path: Path, force: bool = False) -> Path | Non
 
     df.to_parquet(INDIA_RWI_PARQUET, index=False, compression="zstd")
     print(f"[rwi] Saved: {INDIA_RWI_PARQUET} ({_format_mb(INDIA_RWI_PARQUET)}, {len(df):,} rows)")
+
+    with INDIA_RWI_ZONES_GEOJSON.open("w", encoding="utf-8") as f:
+        json.dump(zones_geojson, f, separators=(",", ":"))
+    print(
+        f"[rwi] Saved polygon zones: {INDIA_RWI_ZONES_GEOJSON} "
+        f"({_format_mb(INDIA_RWI_ZONES_GEOJSON)}, {len(zones_geojson['features'])} polygons)"
+    )
     return INDIA_RWI_PARQUET
 
 

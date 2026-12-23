@@ -6,7 +6,18 @@ from typing import Any
 
 import streamlit as st
 
-from src.config import APP_SUBTITLE, APP_TITLE, LOGO_PATH
+from src.config import (
+    APP_SUBTITLE,
+    APP_TITLE,
+    CHAIN_COLORS,
+    DEFAULT_CHAIN_COLOR,
+    LOGO_PATH,
+    NIN_FACILITY_COLORS,
+    WEALTH_BANDS,
+    WEALTH_BAND_COLORS,
+    WEALTH_BAND_DESCRIPTIONS,
+    rgba_to_hex,
+)
 from src.data_loader import DataSource
 
 
@@ -141,5 +152,94 @@ def render_selection_card(parsed: dict[str, Any] | None, dark_mode: bool = True)
         f"<div style='color:{sub_col};margin-top:3px;'>{subtitle}</div>"
         f"<div style='color:{muted_col};font-size:0.8rem;margin-top:3px;'>{meta}</div>"
         f"</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def render_atlas_legend(
+    dark_mode: bool,
+    show_rwi: bool,
+    show_nin: bool,
+    active_chains: list[str],
+) -> None:
+    """Render an atlas-style reference table explaining map shades and pin colors."""
+    bg = "#111827" if dark_mode else "#FFFFFF"
+    header_bg = "#1E293B" if dark_mode else "#F1F5F9"
+    border = "#1E293B" if dark_mode else "#E2E8F0"
+    fg = "#F1F5F9" if dark_mode else "#0F172A"
+    sub = "#CBD5E1" if dark_mode else "#475569"
+
+    rows_html: list[str] = []
+
+    if show_rwi:
+        for band in WEALTH_BANDS:
+            hex_col = rgba_to_hex(WEALTH_BAND_COLORS[band])
+            pct_label, desc = WEALTH_BAND_DESCRIPTIONS[band]
+            rows_html.append(
+                f"<tr>"
+                f"<td><span style='display:inline-block;width:18px;height:12px;border-radius:3px;"
+                f"background:{hex_col};border:1px solid {border};vertical-align:middle;'></span></td>"
+                f"<td style='font-weight:600;'>RWI Polygon · {band}</td>"
+                f"<td>{pct_label}</td>"
+                f"<td style='color:{sub};'>{desc}</td>"
+                f"</tr>"
+            )
+
+    chains_to_show = active_chains if active_chains else ["Jan Aushadhi"]
+    for ch in chains_to_show:
+        hex_col = rgba_to_hex(CHAIN_COLORS.get(ch, DEFAULT_CHAIN_COLOR))
+        sector = "Public (Govt Generic)" if ch == "Jan Aushadhi" else "Private Pharmacy Chain"
+        rows_html.append(
+            f"<tr>"
+            f"<td><span style='display:inline-block;width:11px;height:11px;border-radius:50%;"
+            f"background:{hex_col};vertical-align:middle;'></span></td>"
+            f"<td style='font-weight:600;'>Pin · {ch}</td>"
+            f"<td>{sector}</td>"
+            f"<td style='color:{sub};'>Store location</td>"
+            f"</tr>"
+        )
+
+    if show_nin:
+        for label, key in [
+            ("District / Major Hospital", "District Hospital"),
+            ("Community Health Center", "Community Health Center"),
+            ("Primary / Urban Health Centre", "Primary Health Centre"),
+            ("SubCentre", "SubCentre"),
+        ]:
+            hex_col = rgba_to_hex(NIN_FACILITY_COLORS[key])
+            rows_html.append(
+                f"<tr>"
+                f"<td><span style='display:inline-block;width:10px;height:10px;border-radius:50%;"
+                f"background:{hex_col};vertical-align:middle;'></span></td>"
+                f"<td style='font-weight:600;'>NIN · {label}</td>"
+                f"<td>Govt Health Facility</td>"
+                f"<td style='color:{sub};'>Secondary reference layer</td>"
+                f"</tr>"
+            )
+
+    if not rows_html:
+        return
+
+    st.markdown(
+        f"""
+        <div style="margin-top:8px;border:1px solid {border};border-radius:8px;overflow:hidden;background:{bg};">
+          <div style="padding:7px 12px;background:{header_bg};font-weight:700;font-size:0.84rem;color:{fg};border-bottom:1px solid {border};">
+            Map Key &amp; Color Reference
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:0.80rem;color:{fg};">
+            <thead>
+              <tr style="border-bottom:1px solid {border};text-align:left;color:{sub};">
+                <th style="padding:6px 10px;width:44px;">Key</th>
+                <th style="padding:6px 10px;">Layer / Category</th>
+                <th style="padding:6px 10px;">Classification</th>
+                <th style="padding:6px 10px;">What It Denotes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {''.join(rows_html).replace('<tr>', f"<tr style='border-bottom:1px solid {border};'>").replace('<td>', "<td style='padding:5px 10px;'>")}
+            </tbody>
+          </table>
+        </div>
+        """,
         unsafe_allow_html=True,
     )

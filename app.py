@@ -15,10 +15,9 @@ from src.data_loader import get_optional_nin_parquet, resolve_store_source
 from src.geo_layers import (
     compute_state_view,
     get_layer_availability,
-    get_state_bbox,
     load_degurba_geojson,
     load_india_states_geojson,
-    load_rwi_layer_data,
+    load_rwi_zones_geojson,
     load_slum_geojson,
     load_state_districts_geojson,
 )
@@ -95,13 +94,8 @@ def main() -> None:
 
     rwi_df = None
     if "Relative Wealth Index (RWI)" in sidebar.visible_layers and layer_status["rwi"]:
-        rwi_bbox = bbox or (
-            get_state_bbox(sidebar.selected_state, states_geojson)
-            if sidebar.selected_state != "All"
-            else None
-        )
-        max_pts = 25000 if (rwi_bbox is not None or view_state["zoom"] >= 6.0) else 12000
-        rwi_df = load_rwi_layer_data(max_points=max_pts, bbox=rwi_bbox)
+        state_filter = sidebar.selected_state if sidebar.city_deep_dive == "All India" else None
+        rwi_df = load_rwi_zones_geojson(state_name=state_filter)
 
     degurba_geojson = (
         load_degurba_geojson()

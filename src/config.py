@@ -27,6 +27,7 @@ RAW_DIR = DATA_DIR / "raw"
 INDIA_STATES_GEOJSON = GEO_DIR / "india_states.geojson"
 INDIA_STATES_SIMPLIFIED_GEOJSON = GEO_DIR / "india_states_simplified.geojson"
 INDIA_RWI_PARQUET = GEO_DIR / "india_rwi.parquet"
+INDIA_RWI_ZONES_GEOJSON = GEO_DIR / "india_rwi_zones.geojson"
 DEGURBA_GEOJSON = GEO_DIR / "india_degurba_zones.geojson"
 
 ENRICHED_PARQUET = PRIVATE_DIR / "unified_pharmacies_enriched.parquet"
@@ -164,15 +165,22 @@ def rgba_to_hex(rgba: list[int]) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Socio-Economic & Settlement Layer Styling
+# Socio-Economic & Settlement Layer Styling (Atlas-grade, zero emerald clash)
 # ---------------------------------------------------------------------------
 WEALTH_BANDS = ["Lowest", "Low", "Middle", "Upper-Mid", "High"]
 WEALTH_BAND_COLORS: dict[str, list[int]] = {
-    "Lowest": [185, 28, 28, 125],     # Crimson
-    "Low": [217, 119, 6, 115],        # Amber
-    "Middle": [148, 163, 184, 95],    # Slate
-    "Upper-Mid": [13, 148, 136, 110], # Teal
-    "High": [16, 185, 129, 125],      # Emerald
+    "Lowest": [159, 18, 57, 135],     # Muted Rose-Crimson
+    "Low": [202, 138, 4, 110],        # Muted Ochre-Gold
+    "Middle": [148, 163, 184, 85],    # Neutral Cool Slate
+    "Upper-Mid": [56, 189, 248, 105], # Soft Cerulean
+    "High": [37, 99, 235, 130],       # Cobalt Blue
+}
+WEALTH_BAND_DESCRIPTIONS: dict[str, tuple[str, str]] = {
+    "Lowest": ("Bottom 20% RWI", "Most economically deprived districts"),
+    "Low": ("20th–40th percentile", "Lower-income / predominantly rural districts"),
+    "Middle": ("40th–60th percentile", "Mid-range relative wealth districts"),
+    "Upper-Mid": ("60th–80th percentile", "Developing / semi-urban growth hubs"),
+    "High": ("Top 20% RWI", "Affluent / metro-core districts"),
 }
 
 ZONE_CLASSES = ["Urban Centre", "Suburb / Town", "Rural", "Unknown"]

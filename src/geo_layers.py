@@ -17,6 +17,7 @@ from src.config import (
     DEFAULT_VIEW,
     DEGURBA_GEOJSON,
     INDIA_RWI_PARQUET,
+    INDIA_RWI_ZONES_GEOJSON,
     INDIA_STATES_GEOJSON,
     INDIA_STATES_SIMPLIFIED_GEOJSON,
     SLUMS_GEO_DIR,
@@ -424,6 +425,45 @@ def load_rwi_layer_data(
 
 
 @st.cache_resource(show_spinner=False)
+def load_rwi_zones_geojson(state_name: str | None = None) -> dict[str, Any] | None:
+    """Load district-level Meta RWI socio-economic polygons (zero out-of-bounds points)."""
+    if not INDIA_RWI_ZONES_GEOJSON.exists():
+        return None
+    with INDIA_RWI_ZONES_GEOJSON.open("r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    default_color = WEALTH_BAND_COLORS["Middle"]
+    target_lower = state_name.strip().lower() if (state_name and state_name != "All") else None
+    features_out: list[dict[str, Any]] = []
+    for feat in data.get("features", []):
+        props = dict(feat.get("properties", {}))
+        st_name = str(props.get("state_name", "")).strip()
+        if target_lower and st_name.lower() != target_lower:
+            continue
+        band = str(props.get("wealth_band", "Middle"))
+        rwi_mean = props.get("rwi_mean")
+        dist = str(props.get("district") or props.get("district_name") or st_name).strip()
+        props["fill_color"] = WEALTH_BAND_COLORS.get(band, default_color)
+        props["tooltip_title"] = f"{dist} ({st_name})"
+        props["tooltip_subtitle"] = f"Socio-Economic Zone: {band}"
+        props["tooltip_meta"] = (
+            f"Mean RWI: {rwi_mean:.3f} · Meta Data for Good (2021)"
+            if isinstance(rwi_mean, (int, float))
+            else "Meta Data for Good (2021)"
+        )
+        features_out.append(
+            {
+                "type": feat.get("type", "Feature"),
+                "geometry": feat.get("geometry"),
+                "properties": props,
+            }
+        )
+    if not features_out:
+        return None
+    return {"type": "FeatureCollection", "features": features_out}
+
+
+@st.cache_resource(show_spinner=False)
 def load_degurba_geojson() -> dict[str, Any] | None:
     """Load optional Copernicus GHSL / DEGURBA settlement polygons."""
     if not DEGURBA_GEOJSON.exists():
@@ -474,7 +514,7 @@ def get_layer_availability() -> dict[str, Any]:
     }
     return {
         "states": INDIA_STATES_SIMPLIFIED_GEOJSON.exists() or INDIA_STATES_GEOJSON.exists(),
-        "rwi": INDIA_RWI_PARQUET.exists(),
+        "rwi": INDIA_RWI_ZONES_GEOJSON.exists() or INDIA_RWI_PARQUET.exists(),
         "degurba": DEGURBA_GEOJSON.exists(),
         "slums": slums_available,
         "slums_any": any(slums_available.values()),

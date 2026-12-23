@@ -28,6 +28,7 @@ from src.geo_layers import (
     compute_state_view,
     filter_state_geojson,
     get_geojson_districts_for_state,
+    load_rwi_zones_geojson,
     normalize_district_key,
 )
 from src.map_builder import (
@@ -35,7 +36,7 @@ from src.map_builder import (
     build_multi_layer_deck,
     parse_pydeck_selection,
 )
-from src.ui.components import render_selection_card
+from src.ui.components import render_atlas_legend, render_selection_card
 from src.ui.sidebar import SidebarState
 
 
@@ -47,7 +48,7 @@ def render_explorer_tab(
     stores_df: pd.DataFrame,
     states_geojson: dict[str, Any] | None,
     districts_geojson: dict[str, Any] | None,
-    rwi_df: pd.DataFrame | None,
+    rwi_df: pd.DataFrame | dict[str, Any] | None,
     degurba_geojson: dict[str, Any] | None,
     slum_geojson: dict[str, Any] | None,
     view_state: dict[str, float],
@@ -94,7 +95,9 @@ def render_explorer_tab(
             active_tags.append(f"Districts: {sidebar.selected_state}")
         if nin_df is not None and not nin_df.empty:
             active_tags.append(f"Govt facilities shown: {len(nin_df):,}")
-        if rwi_df is not None:
+        if isinstance(rwi_df, dict) and rwi_df.get("features"):
+            active_tags.append(f"RWI zones: {len(rwi_df['features']):,} districts")
+        elif isinstance(rwi_df, pd.DataFrame) and not rwi_df.empty:
             active_tags.append(f"RWI cells: {len(rwi_df):,}")
         if degurba_geojson is not None:
             active_tags.append("DEGURBA active")
@@ -107,6 +110,13 @@ def render_explorer_tab(
             and sidebar.city_deep_dive != "All India"
         ):
             st.caption(f"⚠️ {SLUM_DISCLAIMER}")
+
+        render_atlas_legend(
+            dark_mode=sidebar.dark_mode,
+            show_rwi=("Relative Wealth Index (RWI)" in sidebar.visible_layers and rwi_df is not None),
+            show_nin=sidebar.show_nin,
+            active_chains=sidebar.selected_chains,
+        )
 
     with panel_col:
         if nin_total_count is not None:
@@ -254,14 +264,19 @@ def render_state_deep_dive_tab(
                 else None
             )
             state_view = compute_state_view(chosen_state, states_geojson)
+            state_rwi = (
+                load_rwi_zones_geojson(state_name=chosen_state)
+                if "Relative Wealth Index (RWI)" in sidebar.visible_layers
+                else None
+            )
             state_deck = build_multi_layer_deck(
                 stores_df=state_stores,
                 states_geojson=state_geo,
                 districts_geojson=state_geo,
-                rwi_df=None,
+                rwi_df=state_rwi,
                 degurba_geojson=None,
                 slum_geojson=None,
-                visible_layers={"State Borders", "District Borders (when state selected)", "Pharmacy Pins"},
+                visible_layers=sidebar.visible_layers,
                 nin_df=state_nin_df,
                 show_nin=sidebar.show_nin,
                 view_state_dict=state_view,
@@ -276,6 +291,12 @@ def render_state_deep_dive_tab(
             )
             st.caption(
                 f"{chosen_state}: {len(state_stores):,} stores across {len(geo_districts)} mapped districts"
+            )
+            render_atlas_legend(
+                dark_mode=sidebar.dark_mode,
+                show_rwi=("Relative Wealth Index (RWI)" in sidebar.visible_layers and state_rwi is not None),
+                show_nin=sidebar.show_nin,
+                active_chains=sidebar.selected_chains,
             )
         else:
             if state_geo is None:

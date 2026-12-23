@@ -1,26 +1,32 @@
-feat: state deep-dive, live Kaggle data, district fixes
+fix: socio-economic layer
 
-- Live Kaggle Datasets & Zero-Synthetic Policy:
-  - Integrated suyashbaoney/pradhan-mantri-bhartiya-janaushadhi-kendras
-    (21,950 real Jan Aushadhi Kendras) into src/data_loader.py with
-    zero-PII column stripping, synthetic store_id generation, and
-    36-state/UT name normalization.
-  - Integrated suyashbaoney/nin-health-faclities-with-geo-code (165,552
-    govt health facilities) behind an opt-in sidebar toggle (OFF by
-    default) with a dedicated Govt Health Facilities (NIN) KPI card.
-  - Removed the synthetic/dummy demo data fallback from resolve_store_source().
+Fixed the Meta Relative Wealth Index (RWI) socio-economic layer,
+added polygon-based district shading clipped strictly to India,
+refined map color contrast, and added an atlas-style color key table:
 
-- State Deep-Dive Tab (src/ui/tabs.py, src/charts.py, src/geo_layers.py):
-  - Added a dedicated State Deep-Dive tab with Pin Map (PyDeck) and
-    District Choropleth (Plotly) modes, state KPIs, Top 5 districts
-    chart, and downloadable District-Wise Breakdown table.
+- Strict India Polygon Clipping (scripts/fetch_geo_layers.py):
+  - Added pure-NumPy ray-casting point-in-polygon clipping
+    (_pip_ring / _clip_and_aggregate_rwi_polygons) so Meta's
+    ind_pak_relative_wealth_index.csv is clipped strictly to
+    india_states.geojson without requiring GeoPandas.
+  - Removed 71,682 non-India points (e.g., Pakistan), keeping
+    510,389 points strictly inside India in data/geo/india_rwi.parquet.
 
-- District Mismatch Fix (e.g., MP 55/52, Maharashtra 36/35):
-  - Issue: Newer 2023+ districts (Maihar, Mauganj, Pandhurna, Mumbai
-    Suburban, etc.) and official renames/spellings (Narmadapuram vs
-    Hoshangabad, Chhatrapati Sambhajinagar vs Aurangabad, Dharashiv vs
-    Osmanabad, etc.) caused numerator > denominator counts and false 0s.
-  - Fix: Added pan-India _DISTRICT_ALIASES and normalize_district_key()
-    in src/geo_layers.py, aggregated choropleth/table joins by
-    normalized key, and updated the KPI card to Districts Covered
-    (Mapped) with a clear delta for newer unmapped districts.
+- Polygon-Based Socio-Economic Layer (data/geo/india_rwi_zones.geojson):
+  - Aggregated clipped RWI scores across all 760 Indian district
+    polygons with 5-quantile wealth_band classification.
+  - Added load_rwi_zones_geojson() in src/geo_layers.py and updated
+    src/map_builder.py to render rwi_layer as filled GeoJsonLayer
+    polygons beneath state/district borders and pharmacy pins.
+  - Enabled Relative Wealth Index (RWI) by default in
+    src/ui/sidebar.py and wired it into both Multi-Layer Explorer and
+    State Deep-Dive (src/ui/tabs.py, app.py).
+
+- Atlas Color Contrast & Legend Table (src/config.py, src/ui/components.py):
+  - Replaced the green High/Upper-Mid RWI polygon shades (which
+    clashed with Jan Aushadhi #10b981 emerald pins) with a muted
+    Rose -> Ochre -> Slate -> Cerulean -> Cobalt ramp (#9f1239,
+    #ca8a04, #94a3b8, #38bdf8, #2563eb) that works in Dark & Light modes.
+  - Added render_atlas_legend() below the map in Multi-Layer Explorer
+    and State Deep-Dive showing a structured Map Key & Color Reference
+    table explaining every polygon shade and pin color.

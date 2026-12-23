@@ -32,6 +32,7 @@ ALL_LAYER_OPTIONS = [
 DEFAULT_LAYERS = [
     "State Borders",
     "District Borders (when state selected)",
+    "Relative Wealth Index (RWI)",
     "Pharmacy Pins",
 ]
 

@@ -64,7 +64,7 @@ def build_multi_layer_deck(
     stores_df: pd.DataFrame,
     states_geojson: dict[str, Any] | None,
     districts_geojson: dict[str, Any] | None,
-    rwi_df: pd.DataFrame | None,
+    rwi_df: pd.DataFrame | dict[str, Any] | None,
     degurba_geojson: dict[str, Any] | None,
     slum_geojson: dict[str, Any] | None,
     visible_layers: set[str],
@@ -78,6 +78,12 @@ def build_multi_layer_deck(
     layers: list[pdk.Layer] = []
     vs = view_state_dict or DEFAULT_VIEW
 
+    has_rwi_polys = (
+        "Relative Wealth Index (RWI)" in visible_layers
+        and isinstance(rwi_df, dict)
+        and bool(rwi_df.get("features"))
+    )
+
     if dark_mode:
         state_fill = [30, 41, 59, 45 if not use_carto_tiles else 20]
         state_line = [148, 163, 184, 190]
@@ -89,7 +95,36 @@ def build_multi_layer_deck(
         dist_line = [100, 116, 139, 145]
         pin_outline = [255, 255, 255, 200]
 
-    # 1. Base Layer — India State Boundaries
+    # 1. Socio-Economic Layer — Meta RWI Polygons (rendered under borders for crisp outlines)
+    if has_rwi_polys:
+        layers.append(
+            pdk.Layer(
+                "GeoJsonLayer",
+                id="rwi_layer",
+                data=rwi_df,
+                stroked=False,
+                filled=True,
+                get_fill_color="properties.fill_color",
+                pickable=True,
+            )
+        )
+    elif "Relative Wealth Index (RWI)" in visible_layers and isinstance(rwi_df, pd.DataFrame) and not rwi_df.empty:
+        layers.append(
+            pdk.Layer(
+                "ScatterplotLayer",
+                id="rwi_layer",
+                data=rwi_df,
+                get_position="[longitude, latitude]",
+                get_fill_color="color",
+                get_radius=4500,
+                radius_min_pixels=2,
+                radius_max_pixels=6,
+                pickable=True,
+                stroked=False,
+            )
+        )
+
+    # 2. Base Layer — India State Boundaries
     if "State Borders" in visible_layers and states_geojson is not None:
         layers.append(
             pdk.Layer(
@@ -97,16 +132,16 @@ def build_multi_layer_deck(
                 id="state_borders",
                 data=states_geojson,
                 stroked=True,
-                filled=True,
+                filled=not has_rwi_polys,
                 get_fill_color=state_fill,
                 get_line_color=state_line,
                 line_width_min_pixels=1,
-                pickable=True,
+                pickable=not has_rwi_polys,
                 auto_highlight=False,
             )
         )
 
-    # 2. District Boundary Overlay (when a single state is selected)
+    # 3. District Boundary Overlay (when a single state is selected)
     if (
         "District Borders (when state selected)" in visible_layers
         and districts_geojson is not None
@@ -121,23 +156,6 @@ def build_multi_layer_deck(
                 get_line_color=dist_line,
                 line_width_min_pixels=1,
                 pickable=False,
-            )
-        )
-
-    # 3. Middle Layer A — Meta Relative Wealth Index (RWI)
-    if "Relative Wealth Index (RWI)" in visible_layers and rwi_df is not None and not rwi_df.empty:
-        layers.append(
-            pdk.Layer(
-                "ScatterplotLayer",
-                id="rwi_layer",
-                data=rwi_df,
-                get_position="[longitude, latitude]",
-                get_fill_color="color",
-                get_radius=4500,
-                radius_min_pixels=2,
-                radius_max_pixels=6,
-                pickable=True,
-                stroked=False,
             )
         )
 
