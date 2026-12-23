@@ -33,6 +33,8 @@ def render_explorer_tab(
     degurba_geojson: dict[str, Any] | None,
     slum_geojson: dict[str, Any] | None,
     view_state: dict[str, float],
+    nin_df: pd.DataFrame | None = None,
+    nin_total_count: int | None = None,
 ) -> None:
     """Tab 1: Multi-Layer Explorer (3:1 map + KPIs/chart/selection card)."""
     map_col, panel_col = st.columns([3.0, 1])
@@ -46,6 +48,7 @@ def render_explorer_tab(
             degurba_geojson=degurba_geojson,
             slum_geojson=slum_geojson,
             visible_layers=sidebar.visible_layers,
+            nin_df=nin_df,
             view_state_dict=view_state,
             use_carto_tiles=sidebar.use_carto_tiles,
             dark_mode=sidebar.dark_mode,
@@ -70,6 +73,8 @@ def render_explorer_tab(
         ]
         if districts_geojson is not None:
             active_tags.append(f"Districts: {sidebar.selected_state}")
+        if nin_df is not None and not nin_df.empty:
+            active_tags.append(f"Govt facilities shown: {len(nin_df):,}")
         if rwi_df is not None:
             active_tags.append(f"RWI cells: {len(rwi_df):,}")
         if degurba_geojson is not None:
@@ -85,6 +90,8 @@ def render_explorer_tab(
             st.caption(f"⚠️ {SLUM_DISCLAIMER}")
 
     with panel_col:
+        if nin_total_count is not None:
+            st.metric("Govt Health Facilities (NIN)", f"{nin_total_count:,}")
         st.metric("Total Stores", f"{kpis['total_stores']:,}")
         st.metric(
             "Public : Private Ratio",
@@ -241,7 +248,7 @@ def render_choropleth_tab(
     )
 
 
-def render_roadmap_tab(nin_path: Path | None) -> None:
+def render_roadmap_tab(nin_path: Path | str | None) -> None:
     """Tab 4: Phase 2 Analytical Modules roadmap scaffolds."""
     st.markdown("#### Phase 2 Analytical Modules")
     st.caption(

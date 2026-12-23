@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import duckdb
 import pandas as pd
 import streamlit as st
 
-from src.config import CHAIN_COLORS, DEFAULT_CHAIN_COLOR
+from src.config import (
+    CHAIN_COLORS,
+    DEFAULT_CHAIN_COLOR,
+    NIN_DEFAULT_COLOR,
+    NIN_FACILITY_COLORS,
+)
 
 
 def _connect() -> duckdb.DuckDBPyConnection:
@@ -408,4 +414,195 @@ def _get_filtered_stores_cached(
     if "wealth_band" in df.columns:
         meta_parts = meta_parts + " | RWI: " + df["wealth_band"].fillna("N/A").astype(str)
     df["tooltip_meta"] = meta_parts
+    return df
+
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def get_nin_facility_types(nin_parquet_path: str) -> list[str]:
+    """Return distinct NIN facility types ordered by frequency."""
+    con = _connect()
+    try:
+        rows = con.execute(
+            """
+            SELECT facility_type, COUNT(*) AS cnt
+            FROM read_parquet(?)
+            WHERE facility_type IS NOT NULL
+            GROUP BY facility_type
+            ORDER BY cnt DESC
+            """,
+            [nin_parquet_path],
+        ).fetchall()
+        return [r[0] for r in rows]
+    finally:
+        con.close()
+
+
+def count_filtered_nin_facilities(
+    nin_parquet_path: str,
+    filters: dict[str, Any],
+    facility_types: tuple[str, ...] | list[str] | None = None,
+) -> int:
+    """Return total matching NIN facilities count (before map downsampling)."""
+    nin_filters = {
+        k: v
+        for k, v in filters.items()
+        if k in {"state", "district", "bbox"}
+    }
+    if facility_types is not None:
+        nin_filters["facility_types"] = list(facility_types)
+    return _count_filtered_nin_cached(nin_parquet_path, _freeze_filters(nin_filters))
+
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def _count_filtered_nin_cached(
+    nin_parquet_path: str,
+    frozen_filters: tuple[tuple[str, Any], ...],
+) -> int:
+    fdict = {
+        k: (list(v) if k == "facility_types" and v is not None else v)
+        for k, v in frozen_filters
+    }
+    clauses: list[str] = []
+    params: list[Any] = []
+
+    state = fdict.get("state")
+    if state and state != "All":
+        clauses.append("state = ?")
+        params.append(state)
+
+    district = fdict.get("district")
+    if district and district != "All":
+        clauses.append("district = ?")
+        params.append(district)
+
+    bbox = fdict.get("bbox")
+    if bbox is not None:
+        lat_min, lat_max, lon_min, lon_max = bbox
+        clauses.append("lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?")
+        params.extend([float(lat_min), float(lat_max), float(lon_min), float(lon_max)])
+
+    ftypes = fdict.get("facility_types")
+    if ftypes is not None:
+        if len(ftypes) == 0:
+            clauses.append("1 = 0")
+        else:
+            placeholders = ", ".join(["?"] * len(ftypes))
+            clauses.append(f"facility_type IN ({placeholders})")
+            params.extend(ftypes)
+
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    con = _connect()
+    try:
+        return int(
+            con.execute(
+                f"SELECT COUNT(*) FROM read_parquet(?) {where_sql}",
+                [nin_parquet_path, *params],
+            ).fetchone()[0]
+        )
+    finally:
+        con.close()
+
+
+def get_filtered_nin_facilities(
+    nin_parquet_path: str,
+    filters: dict[str, Any],
+    facility_types: tuple[str, ...] | list[str] | None = None,
+    max_points: int = 18000,
+) -> pd.DataFrame:
+    """Query filtered Govt Health Facilities with deterministic downsampling for all-India view."""
+    nin_filters = {
+        k: v
+        for k, v in filters.items()
+        if k in {"state", "district", "bbox"}
+    }
+    if facility_types is not None:
+        nin_filters["facility_types"] = list(facility_types)
+    return _get_filtered_nin_cached(nin_parquet_path, _freeze_filters(nin_filters), max_points)
+
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def _get_filtered_nin_cached(
+    nin_parquet_path: str,
+    frozen_filters: tuple[tuple[str, Any], ...],
+    max_points: int = 18000,
+) -> pd.DataFrame:
+    fdict = {
+        k: (list(v) if k == "facility_types" and v is not None else v)
+        for k, v in frozen_filters
+    }
+    clauses: list[str] = []
+    params: list[Any] = []
+
+    state = fdict.get("state")
+    if state and state != "All":
+        clauses.append("state = ?")
+        params.append(state)
+
+    district = fdict.get("district")
+    if district and district != "All":
+        clauses.append("district = ?")
+        params.append(district)
+
+    bbox = fdict.get("bbox")
+    if bbox is not None:
+        lat_min, lat_max, lon_min, lon_max = bbox
+        clauses.append("lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?")
+        params.extend([float(lat_min), float(lat_max), float(lon_min), float(lon_max)])
+
+    ftypes = fdict.get("facility_types")
+    if ftypes is not None:
+        if len(ftypes) == 0:
+            clauses.append("1 = 0")
+        else:
+            placeholders = ", ".join(["?"] * len(ftypes))
+            clauses.append(f"facility_type IN ({placeholders})")
+            params.extend(ftypes)
+
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+
+    con = _connect()
+    try:
+        total = int(
+            con.execute(
+                f"SELECT COUNT(*) FROM read_parquet(?) {where_sql}",
+                [nin_parquet_path, *params],
+            ).fetchone()[0]
+        )
+        if total == 0:
+            return pd.DataFrame()
+
+        if total > max_points:
+            step = max(2, math.ceil(total / max_points))
+            sql = f"""
+                SELECT facility_name, facility_type, lat, lon, pincode, district, state
+                FROM (
+                    SELECT facility_name, facility_type, lat, lon, pincode, district, state,
+                           ROW_NUMBER() OVER () AS rn
+                    FROM read_parquet(?)
+                    {where_sql}
+                )
+                WHERE rn % {step} = 0
+                LIMIT {int(max_points)}
+            """
+        else:
+            sql = f"""
+                SELECT facility_name, facility_type, lat, lon, pincode, district, state
+                FROM read_parquet(?)
+                {where_sql}
+            """
+        df = con.execute(sql, [nin_parquet_path, *params]).df()
+    finally:
+        con.close()
+
+    if df.empty:
+        return df
+
+    df["color"] = df["facility_type"].map(
+        lambda t: NIN_FACILITY_COLORS.get(str(t), NIN_DEFAULT_COLOR)
+    )
+    df["tooltip_title"] = df["facility_name"].astype(str)
+    df["tooltip_subtitle"] = df["facility_type"].astype(str) + " · Govt Health Facility (NIN)"
+    df["tooltip_meta"] = (
+        df["district"].astype(str) + ", " + df["state"].astype(str) + " | Pincode: " + df["pincode"].astype(str)
+    )
     return df

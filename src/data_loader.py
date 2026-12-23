@@ -27,6 +27,8 @@ from src.config import (
     ENRICHED_COLUMNS,
     ENRICHED_PARQUET,
     FORBIDDEN_COLUMNS,
+    INDIA_BOUNDS,
+    NIN_KAGGLE_HANDLE,
     NIN_PARQUET,
 )
 from src.mock_data import generate_demo_stores
@@ -192,3 +194,65 @@ def resolve_store_source() -> DataSource:
 def get_optional_nin_parquet() -> Path | None:
     """Return path to optional NIN health facilities Parquet if available."""
     return NIN_PARQUET if NIN_PARQUET.exists() else None
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def resolve_nin_parquet() -> str | None:
+    """Resolve NIN Govt Health Facilities Parquet (Local -> KaggleHub CSV->Parquet).
+
+    Strictly strips PII/address columns (address, street, landline_number, etc.)
+    and keeps only the 7 safe schema columns within India's bounding box.
+    """
+    if NIN_PARQUET.exists():
+        return str(NIN_PARQUET)
+
+    cached_pq = Path(tempfile.gettempdir()) / "aushadhigrid_nin_facilities_v1.parquet"
+    if cached_pq.exists():
+        return str(cached_pq)
+
+    try:
+        token = _get_secret("KAGGLE_API_TOKEN")
+        dl_dir = Path(_download_kaggle_dataset(NIN_KAGGLE_HANDLE, token))
+        pq_files = sorted(dl_dir.rglob("*.parquet"))
+        if pq_files:
+            src_file = pq_files[0]
+            read_expr = "read_parquet(?)"
+        else:
+            csv_files = sorted(dl_dir.rglob("*.csv"))
+            if not csv_files:
+                return None
+            src_file = csv_files[0]
+            read_expr = "read_csv_auto(?, sample_size=20000)"
+
+        con = duckdb.connect(":memory:")
+        try:
+            con.execute(
+                f"""
+                COPY (
+                    SELECT
+                        TRIM(CAST(health_facility_name AS VARCHAR)) AS facility_name,
+                        COALESCE(TRIM(CAST(facility_type AS VARCHAR)), 'Others') AS facility_type,
+                        CAST(latitude AS DOUBLE) AS lat,
+                        CAST(longitude AS DOUBLE) AS lon,
+                        COALESCE(CAST(pincode AS VARCHAR), '') AS pincode,
+                        TRIM(CAST(district_name AS VARCHAR)) AS district,
+                        TRIM(CAST(state_name AS VARCHAR)) AS state
+                    FROM {read_expr}
+                    WHERE latitude BETWEEN ? AND ?
+                      AND longitude BETWEEN ? AND ?
+                ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)
+                """,
+                [
+                    str(src_file),
+                    INDIA_BOUNDS["lat_min"],
+                    INDIA_BOUNDS["lat_max"],
+                    INDIA_BOUNDS["lon_min"],
+                    INDIA_BOUNDS["lon_max"],
+                    str(cached_pq),
+                ],
+            )
+        finally:
+            con.close()
+        return str(cached_pq)
+    except Exception:
+        return None

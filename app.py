@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import streamlit as st
 
-from src.analytics import compute_kpis, get_filtered_stores
+from src.analytics import (
+    compute_kpis,
+    count_filtered_nin_facilities,
+    get_filtered_nin_facilities,
+    get_filtered_stores,
+)
 from src.config import CITY_DEEP_DIVES, DEFAULT_VIEW, LOGO_PATH
-from src.data_loader import get_optional_nin_parquet, resolve_store_source
+from src.data_loader import resolve_nin_parquet, resolve_store_source
 from src.geo_layers import (
     compute_state_view,
     get_layer_availability,
@@ -38,9 +43,9 @@ def main() -> None:
     source = resolve_store_source()
     layer_status = get_layer_availability()
     states_geojson = load_india_states_geojson()
-    nin_path = get_optional_nin_parquet()
+    nin_path = resolve_nin_parquet()
 
-    sidebar = render_sidebar(source, layer_status)
+    sidebar = render_sidebar(source, layer_status, nin_parquet_path=nin_path)
     render_header(source, layer_status, dark_mode=sidebar.dark_mode)
 
     # Resolve camera view, optional bbox, and lazy-loaded layers
@@ -97,6 +102,22 @@ def main() -> None:
         else None
     )
 
+    nin_df = None
+    nin_total_count = None
+    if "Govt Health Facilities (NIN)" in sidebar.visible_layers and nin_path:
+        nin_max = 35000 if (sidebar.selected_state != "All" or bbox is not None) else 18000
+        nin_total_count = count_filtered_nin_facilities(
+            nin_path,
+            filters,
+            facility_types=sidebar.selected_nin_types,
+        )
+        nin_df = get_filtered_nin_facilities(
+            nin_path,
+            filters,
+            facility_types=sidebar.selected_nin_types,
+            max_points=nin_max,
+        )
+
     kpis = compute_kpis(source.parquet_path, filters, source.columns)
     stores_df = get_filtered_stores(source.parquet_path, filters, source.columns)
 
@@ -122,6 +143,8 @@ def main() -> None:
             degurba_geojson=degurba_geojson,
             slum_geojson=slum_geojson,
             view_state=view_state,
+            nin_df=nin_df,
+            nin_total_count=nin_total_count,
         )
 
     with tab_3d:

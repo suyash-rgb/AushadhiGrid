@@ -68,6 +68,7 @@ def build_multi_layer_deck(
     degurba_geojson: dict[str, Any] | None,
     slum_geojson: dict[str, Any] | None,
     visible_layers: set[str],
+    nin_df: pd.DataFrame | None = None,
     view_state_dict: dict[str, float] | None = None,
     use_carto_tiles: bool = False,
     dark_mode: bool = True,
@@ -166,6 +167,23 @@ def build_multi_layer_deck(
                 get_line_color=[244, 63, 94, 210],
                 line_width_min_pixels=1.5,
                 pickable=True,
+            )
+        )
+
+    # 5b. Govt Health Facilities (NIN)
+    if "Govt Health Facilities (NIN)" in visible_layers and nin_df is not None and not nin_df.empty:
+        layers.append(
+            pdk.Layer(
+                "ScatterplotLayer",
+                id="nin_facilities",
+                data=nin_df,
+                get_position="[lon, lat]",
+                get_fill_color="color",
+                get_radius=2500,
+                radius_min_pixels=1.5,
+                radius_max_pixels=5,
+                pickable=True,
+                stroked=False,
             )
         )
 
@@ -308,8 +326,15 @@ def parse_pydeck_selection(event: Any) -> dict[str, Any] | None:
     if not objects:
         return None
 
-    # Prefer pharmacy_pins over background polygons if multiple layers returned
-    for layer_id in ("pharmacy_pins", "slum_layer", "degurba_layer", "rwi_layer", "state_borders"):
+    # Prefer pharmacy_pins, then nin_facilities, over background polygons
+    for layer_id in (
+        "pharmacy_pins",
+        "nin_facilities",
+        "slum_layer",
+        "degurba_layer",
+        "rwi_layer",
+        "state_borders",
+    ):
         items = objects.get(layer_id)
         if items:
             first = items[0]

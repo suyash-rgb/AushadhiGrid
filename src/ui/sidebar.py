@@ -7,12 +7,13 @@ from typing import Any
 
 import streamlit as st
 
-from src.analytics import get_filter_options
+from src.analytics import get_filter_options, get_nin_facility_types
 from src.config import (
     APP_TITLE,
     CHAIN_COLORS,
     CITY_DEEP_DIVES,
     DEFAULT_CHAIN_COLOR,
+    NIN_FACILITY_COLORS,
     WEALTH_BANDS,
     WEALTH_BAND_COLORS,
     rgba_to_hex,
@@ -24,6 +25,7 @@ ALL_LAYER_OPTIONS = [
     "State Borders",
     "District Borders (when state selected)",
     "Pharmacy Pins",
+    "Govt Health Facilities (NIN)",
     "Relative Wealth Index (RWI)",
     "Settlement Zones (DEGURBA)",
     "Slum Boundaries (City Deep-Dive)",
@@ -32,6 +34,7 @@ DEFAULT_LAYERS = [
     "State Borders",
     "District Borders (when state selected)",
     "Pharmacy Pins",
+    "Govt Health Facilities (NIN)",
 ]
 
 
@@ -47,6 +50,7 @@ class SidebarState:
     selected_chains: list[str]
     selected_zones: list[str] | None
     selected_wealth_bands: list[str] | None
+    selected_nin_types: list[str] | None
 
 
 def _reset_filters(
@@ -63,9 +67,15 @@ def _reset_filters(
         st.session_state["ag_zones"] = default_zones
     if default_bands:
         st.session_state["ag_wealth_bands"] = default_bands
+    if "ag_nin_types" in st.session_state:
+        st.session_state["ag_nin_types"] = []
 
 
-def render_sidebar(source: DataSource, layer_status: dict[str, Any]) -> SidebarState:
+def render_sidebar(
+    source: DataSource,
+    layer_status: dict[str, Any],
+    nin_parquet_path: str | None = None,
+) -> SidebarState:
     """Render sidebar controls and return the active filter/layer state."""
     with st.sidebar:
         st.markdown(f"### {APP_TITLE} Controls")
@@ -163,6 +173,17 @@ def render_sidebar(source: DataSource, layer_status: dict[str, Any]) -> SidebarS
                 key="ag_wealth_bands",
             )
 
+        selected_nin_types: list[str] | None = None
+        if "Govt Health Facilities (NIN)" in visible_layers and nin_parquet_path:
+            nin_types = get_nin_facility_types(nin_parquet_path)
+            chosen_nin = st.multiselect(
+                "Govt Facility Type (blank = all)",
+                options=nin_types,
+                default=[],
+                key="ag_nin_types",
+            )
+            selected_nin_types = chosen_nin if chosen_nin else None
+
         st.button(
             "Reset Filters",
             width="stretch",
@@ -205,6 +226,23 @@ def render_sidebar(source: DataSource, layer_status: dict[str, Any]) -> SidebarS
                 unsafe_allow_html=True,
             )
 
+        if "Govt Health Facilities (NIN)" in visible_layers and nin_parquet_path:
+            st.markdown("#### Govt Facilities (NIN)")
+            nin_legend = [
+                ("District / Major Hospital", NIN_FACILITY_COLORS["District Hospital"]),
+                ("Community Health Center", NIN_FACILITY_COLORS["Community Health Center"]),
+                ("Primary / Urban Health Centre", NIN_FACILITY_COLORS["Primary Health Centre"]),
+                ("SubCentre", NIN_FACILITY_COLORS["SubCentre"]),
+            ]
+            for label, rgba in nin_legend:
+                st.markdown(
+                    f"<div class='ag-legend-row'>"
+                    f"<span class='ag-swatch' style='background:{rgba_to_hex(rgba)};'></span>"
+                    f"<span>{label}</span>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+
         if "Relative Wealth Index (RWI)" in visible_layers and layer_status["rwi"]:
             st.markdown("#### RWI Scale")
             for band in WEALTH_BANDS:
@@ -228,4 +266,5 @@ def render_sidebar(source: DataSource, layer_status: dict[str, Any]) -> SidebarS
         selected_chains=selected_chains,
         selected_zones=selected_zones,
         selected_wealth_bands=selected_wealth_bands,
+        selected_nin_types=selected_nin_types,
     )

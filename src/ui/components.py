@@ -110,6 +110,17 @@ def render_selection_card(parsed: dict[str, Any] | None, dark_mode: bool = True)
         st.markdown("<div class='ag-detail-card'>" + "".join(lines) + "</div>", unsafe_allow_html=True)
         return
 
+    if layer_id == "nin_facilities":
+        lines = [
+            f"<div style='font-weight:700;font-size:0.98rem;color:{title_col};'>{data.get('facility_name', 'Govt Health Facility')}</div>",
+            f"<div style='margin-top:4px;'><b>Type:</b> {data.get('facility_type', 'N/A')} &nbsp;|&nbsp; "
+            f"<b style='color:#06B6D4;'>Government (NIN)</b></div>",
+            f"<div><b>Location:</b> {data.get('district', 'N/A')}, {data.get('state', 'N/A')}</div>",
+            f"<div><b>Pincode:</b> <code>{data.get('pincode', 'N/A')}</code></div>",
+        ]
+        st.markdown("<div class='ag-detail-card'>" + "".join(lines) + "</div>", unsafe_allow_html=True)
+        return
+
     title = (
         data.get("tooltip_title")
         or data.get("state_name")

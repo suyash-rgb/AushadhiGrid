@@ -32,6 +32,7 @@ DEGURBA_GEOJSON = GEO_DIR / "india_degurba_zones.geojson"
 ENRICHED_PARQUET = PRIVATE_DIR / "unified_pharmacies_enriched.parquet"
 CORE_PARQUET = PRIVATE_DIR / "unified_pharmacies.parquet"
 NIN_PARQUET = PRIVATE_DIR / "nin_facilities.parquet"
+NIN_KAGGLE_HANDLE = "suyashbaoney/nin-health-faclities-with-geo-code"
 
 # ---------------------------------------------------------------------------
 # External Open-Data Sources
@@ -133,6 +134,21 @@ CHAIN_COLORS: dict[str, list[int]] = {
     "PharmEasy": [236, 72, 153, 190],        # Pink
 }
 DEFAULT_CHAIN_COLOR: list[int] = [148, 163, 184, 175]  # Slate
+
+# ---------------------------------------------------------------------------
+# Govt Health Facilities (NIN) Palette (RGBA)
+# ---------------------------------------------------------------------------
+NIN_DEFAULT_COLOR: list[int] = [56, 189, 248, 180]
+NIN_FACILITY_COLORS: dict[str, list[int]] = {
+    "District Hospital": [6, 182, 212, 220],               # Cyan
+    "Sub-District Hospital": [6, 182, 212, 210],           # Cyan
+    "Medical Colleges Hospital": [6, 182, 212, 220],       # Cyan
+    "Civil Hospital/General Hospital": [6, 182, 212, 210], # Cyan
+    "Community Health Center": [56, 189, 248, 200],        # Sky
+    "Primary Health Centre": [99, 102, 241, 190],          # Indigo
+    "Urban Health Centre": [99, 102, 241, 190],            # Indigo
+    "SubCentre": [139, 92, 246, 165],                      # Soft Violet
+}
 
 
 def derive_sector(chain: str) -> str:
