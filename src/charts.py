@@ -47,6 +47,7 @@ def build_top_regions_bar_chart(
     label_suffix = "%" if metric == "lowest_public_share" else ""
 
     plot_df = df.iloc[::-1].copy()
+    max_val = float(plot_df[y_col].max()) if not plot_df.empty else 1.0
     fig = go.Figure(
         go.Bar(
             x=plot_df[y_col],
@@ -55,6 +56,7 @@ def build_top_regions_bar_chart(
             marker=dict(color=bar_color, line=dict(width=0)),
             text=[f"{v:.1f}{label_suffix}" if label_suffix else f"{int(v):,}" for v in plot_df[y_col]],
             textposition="outside",
+            cliponaxis=False,
             textfont=dict(color=title_col, size=11),
             hovertemplate=(
                 "<b>%{y}</b><br>"
@@ -70,10 +72,11 @@ def build_top_regions_bar_chart(
     fig.update_layout(
         title=dict(text=title, font=dict(size=13, color=title_col), x=0),
         height=250,
-        margin=dict(l=6, r=36, t=34, b=10),
+        margin=dict(l=6, r=48, t=34, b=10),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         xaxis=dict(
+            range=[0, max_val * 1.22],
             showgrid=True,
             gridcolor=grid_col,
             zeroline=False,

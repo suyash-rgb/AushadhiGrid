@@ -9,24 +9,13 @@ from typing import Any
 import pandas as pd
 import pydeck as pdk
 
-from src.config import DARK_CANVAS_BG, DEFAULT_VIEW, LIGHT_CANVAS_BG
+from src.config import DEFAULT_VIEW
 
-
-def _blank_maplibre_style_uri(bg_hex: str) -> str:
-    """Minimal inline MapLibre v8 style as a data URI string (zero external tiles/borders)."""
-    style_obj = {
-        "version": 8,
-        "sources": {},
-        "layers": [
-            {
-                "id": "ag-background",
-                "type": "background",
-                "paint": {"background-color": bg_hex},
-            }
-        ],
-    }
-    encoded = base64.b64encode(json.dumps(style_obj).encode("utf-8")).decode("ascii")
-    return f"data:application/json;base64,{encoded}"
+# Constant transparent MapLibre v8 style: lets the CSS container background
+# (#0B1120 Dark / #F8FAFC Light) switch instantaneously with zero MapLibre reload.
+_TRANSPARENT_STYLE_URI: str = "data:application/json;base64," + base64.b64encode(
+    json.dumps({"version": 8, "sources": {}, "layers": []}).encode("utf-8")
+).decode("ascii")
 
 def _map_tooltip(dark_mode: bool = True) -> dict[str, Any]:
     if dark_mode:
@@ -56,8 +45,7 @@ def _map_tooltip(dark_mode: bool = True) -> dict[str, Any]:
 def _basemap_kwargs(use_carto_tiles: bool, dark_mode: bool = True) -> dict[str, Any]:
     if use_carto_tiles:
         return {"map_provider": "carto", "map_style": "dark" if dark_mode else "light"}
-    bg_hex = DARK_CANVAS_BG if dark_mode else LIGHT_CANVAS_BG
-    return {"map_provider": None, "map_style": _blank_maplibre_style_uri(bg_hex)}
+    return {"map_provider": None, "map_style": _TRANSPARENT_STYLE_URI}
 
 
 def build_multi_layer_deck(
@@ -84,16 +72,18 @@ def build_multi_layer_deck(
         and bool(rwi_df.get("features"))
     )
 
-    if dark_mode:
-        state_fill = [30, 41, 59, 45 if not use_carto_tiles else 20]
-        state_line = [148, 163, 184, 190]
-        dist_line = [100, 116, 139, 175]
-        pin_outline = [15, 23, 42, 160]
+    if use_carto_tiles:
+        state_fill = [30, 41, 59, 20] if dark_mode else [226, 232, 240, 20]
+        state_line = [148, 163, 184, 190] if dark_mode else [71, 85, 105, 200]
+        dist_line = [100, 116, 139, 175] if dark_mode else [100, 116, 139, 145]
+        pin_outline = [15, 23, 42, 160] if dark_mode else [255, 255, 255, 200]
     else:
-        state_fill = [226, 232, 240, 150 if not use_carto_tiles else 20]
-        state_line = [71, 85, 105, 200]
-        dist_line = [100, 116, 139, 145]
-        pin_outline = [255, 255, 255, 200]
+        # Theme-neutral colors in offline mode keep layers identical across Dark/Light
+        # so toggling Appearance updates only CSS (0 ms) with zero WebGL rebuild.
+        state_fill = [100, 116, 139, 32]
+        state_line = [100, 116, 139, 205]
+        dist_line = [100, 116, 139, 155]
+        pin_outline = [15, 23, 42, 130]
 
     # 1. Socio-Economic Layer — Meta RWI Polygons (rendered under borders for crisp outlines)
     if has_rwi_polys:
@@ -256,12 +246,12 @@ def build_hexagon_deck(
     vs = view_state_dict or DEFAULT_VIEW
 
     if states_geojson is not None:
-        hex_fill = (
-            [30, 41, 59, 45 if not use_carto_tiles else 15]
-            if dark_mode
-            else [226, 232, 240, 150 if not use_carto_tiles else 15]
-        )
-        hex_line = [148, 163, 184, 150] if dark_mode else [71, 85, 105, 180]
+        if use_carto_tiles:
+            hex_fill = [30, 41, 59, 15] if dark_mode else [226, 232, 240, 15]
+            hex_line = [148, 163, 184, 150] if dark_mode else [71, 85, 105, 180]
+        else:
+            hex_fill = [100, 116, 139, 32]
+            hex_line = [100, 116, 139, 180]
         layers.append(
             pdk.Layer(
                 "GeoJsonLayer",

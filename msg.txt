@@ -1,0 +1,51 @@
+fix: theme switch lag, loader & bar label clip
+
+Observations & Root Causes:
+1. Map "slowly glowing" on Dark <-> Light toggle:
+   - Offline mode (Unified India Borders) previously generated a new
+     per-theme data:application/json;base64,... mapStyle URI (#0B1120 vs
+     #F8FAFC) and altered layer fill/line colors on toggle. That forced
+     MapLibre GL JS to tear down and reload its style and re-parse the
+     ~22 MB Deck JSON with a fade transition.
+2. Shared dimming/fade across Map, Key Table, and Top 5 Bar Chart:
+   - Streamlit marks pending elements with data-stale="true" (opacity
+     0.33 + opacity transition) during reruns, causing a visible dim
+     and fade-in on all three components.
+3. ~2s color update delay on Map Key table and Top 5 Bar Chart:
+   - Both rendered after the 22 MB st.pydeck_chart() WebSocket payload
+     with hardcoded inline/Plotly colors, so they waited behind the map
+     payload before their new theme colors arrived.
+4. Clipped bar label on Top 5 States chart:
+   - "Uttar Pradesh" value label (4,576) was clipped to "4" at the
+     right edge due to tight right margin (36px) and auto x-axis range.
+5. Splash overlay size & header banner clutter:
+   - Motion-graphic loading card was too small on desktop viewports.
+   - The st.info() live-dataset banner pushed the map partly below the
+     fold (already duplicated by the compact top-right Data Source badge).
+
+Changes Implemented:
+- src/map_builder.py:
+  - Replaced per-theme offline mapStyle data URIs with a single constant
+    transparent MapLibre v8 style (_TRANSPARENT_STYLE_URI, layers: []).
+  - Used theme-neutral Slate colors for offline borders/fills so
+    mapStyle and layers stay identical across Dark and Light modes
+    (zero MapLibre style reload or WebGL rebuild on toggle).
+- src/ui/theme.py:
+  - Set background-color: {app_bg} !important and transition: none
+    !important on stDeckGlJsonChart, stPydeckChart, canvas, and
+    stPlotlyChart.
+  - Disabled Streamlit's stale-element dim/fade ([data-stale="true"],
+    .stale-element { opacity: 1 !important; transition: none !important; }).
+  - Added semantic CSS classes (.ag-atlas-card, .ag-atlas-header,
+    .ag-atlas-table, .ag-atlas-sub) and Plotly SVG overrides
+    (text.gtitle, .bartext, .xtick text, .ytick text, .xgrid) so the
+    Map Key table and Top 5 bar chart switch colors instantly at 0 ms.
+- src/ui/components.py:
+  - Switched render_atlas_legend() from inline theme colors to the
+    .ag-atlas-* CSS classes.
+  - Enlarged the splash loading overlay video (240px -> 460px,
+    min-width: min(520px, 88vw), larger padding & border-radius).
+  - Removed the redundant st.info() status banner from render_header().
+- src/charts.py:
+  - Fixed Top 5 bar label clipping by setting range=[0, max_val * 1.22],
+    cliponaxis=False, and right margin r=48.

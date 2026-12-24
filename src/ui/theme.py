@@ -12,16 +12,24 @@ def inject_theme_css(dark_mode: bool) -> None:
     if dark_mode:
         app_bg = DARK_CANVAS_BG
         card_bg = "#111827"
+        header_bg = "#1E293B"
         border_col = "#1E293B"
         legend_col = "#CBD5E1"
         detail_col = "#E2E8F0"
+        fg_col = "#F1F5F9"
+        sub_col = "#CBD5E1"
+        grid_col = "rgba(148, 163, 184, 0.14)"
         light_overrides = ""
     else:
         app_bg = LIGHT_CANVAS_BG
         card_bg = "#FFFFFF"
+        header_bg = "#F1F5F9"
         border_col = "#E2E8F0"
         legend_col = "#334155"
         detail_col = "#0F172A"
+        fg_col = "#0F172A"
+        sub_col = "#475569"
+        grid_col = "rgba(100, 116, 139, 0.18)"
         light_overrides = f"""
         :root,
         .stApp,
@@ -156,10 +164,19 @@ def inject_theme_css(dark_mode: bool) -> None:
             }}
             div[data-testid="stDeckGlJsonChart"],
             div[data-testid="stPydeckChart"] {{
-                background-color: {app_bg};
+                background-color: {app_bg} !important;
                 border: 1px solid {border_col};
                 border-radius: 10px;
                 overflow: hidden;
+                transition: none !important;
+            }}
+            div[data-testid="stDeckGlJsonChart"] canvas,
+            div[data-testid="stPydeckChart"] canvas,
+            div[data-testid="stPlotlyChart"],
+            [data-stale="true"],
+            .stale-element {{
+                opacity: 1 !important;
+                transition: none !important;
             }}
             div[data-testid="stMetric"] {{
                 background-color: {card_bg};
@@ -197,6 +214,50 @@ def inject_theme_css(dark_mode: bool) -> None:
                 border-radius: 10px;
                 padding: 16px 18px;
                 height: 100%;
+            }}
+            /* Instant CSS theme switching for Atlas Legend Table & Plotly Bar Chart */
+            .ag-atlas-card {{
+                margin-top: 8px;
+                border: 1px solid {border_col};
+                border-radius: 8px;
+                overflow: hidden;
+                background: {card_bg};
+            }}
+            .ag-atlas-header {{
+                padding: 7px 12px;
+                background: {header_bg};
+                font-weight: 700;
+                font-size: 0.84rem;
+                color: {fg_col};
+                border-bottom: 1px solid {border_col};
+            }}
+            .ag-atlas-table {{
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 0.80rem;
+                color: {fg_col};
+            }}
+            .ag-atlas-table tr {{
+                border-bottom: 1px solid {border_col};
+            }}
+            .ag-atlas-table th,
+            .ag-atlas-table td {{
+                padding: 5px 10px;
+                text-align: left;
+            }}
+            .ag-atlas-sub {{
+                color: {sub_col};
+            }}
+            div[data-testid="stPlotlyChart"] svg text.gtitle,
+            div[data-testid="stPlotlyChart"] svg .bartext {{
+                fill: {fg_col} !important;
+            }}
+            div[data-testid="stPlotlyChart"] svg .xtick text,
+            div[data-testid="stPlotlyChart"] svg .ytick text {{
+                fill: {sub_col} !important;
+            }}
+            div[data-testid="stPlotlyChart"] svg .xgrid {{
+                stroke: {grid_col} !important;
             }}
         </style>
         """,

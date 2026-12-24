@@ -211,12 +211,6 @@ def render_atlas_legend(
     active_chains: list[str],
 ) -> None:
     """Render an atlas-style reference table explaining map shades and pin colors."""
-    bg = "#111827" if dark_mode else "#FFFFFF"
-    header_bg = "#1E293B" if dark_mode else "#F1F5F9"
-    border = "#1E293B" if dark_mode else "#E2E8F0"
-    fg = "#F1F5F9" if dark_mode else "#0F172A"
-    sub = "#CBD5E1" if dark_mode else "#475569"
-
     rows_html: list[str] = []
 
     if show_rwi:
@@ -226,10 +220,10 @@ def render_atlas_legend(
             rows_html.append(
                 f"<tr>"
                 f"<td><span style='display:inline-block;width:18px;height:12px;border-radius:3px;"
-                f"background:{hex_col};border:1px solid {border};vertical-align:middle;'></span></td>"
+                f"background:{hex_col};border:1px solid rgba(148,163,184,0.35);vertical-align:middle;'></span></td>"
                 f"<td style='font-weight:600;'>RWI Polygon · {band}</td>"
                 f"<td>{pct_label}</td>"
-                f"<td style='color:{sub};'>{desc}</td>"
+                f"<td class='ag-atlas-sub'>{desc}</td>"
                 f"</tr>"
             )
 
@@ -243,7 +237,7 @@ def render_atlas_legend(
             f"background:{hex_col};vertical-align:middle;'></span></td>"
             f"<td style='font-weight:600;'>Pin · {ch}</td>"
             f"<td>{sector}</td>"
-            f"<td style='color:{sub};'>Store location</td>"
+            f"<td class='ag-atlas-sub'>Store location</td>"
             f"</tr>"
         )
 
@@ -261,7 +255,7 @@ def render_atlas_legend(
                 f"background:{hex_col};vertical-align:middle;'></span></td>"
                 f"<td style='font-weight:600;'>NIN · {label}</td>"
                 f"<td>Govt Health Facility</td>"
-                f"<td style='color:{sub};'>Secondary reference layer</td>"
+                f"<td class='ag-atlas-sub'>Secondary reference layer</td>"
                 f"</tr>"
             )
 
@@ -270,21 +264,19 @@ def render_atlas_legend(
 
     st.markdown(
         f"""
-        <div style="margin-top:8px;border:1px solid {border};border-radius:8px;overflow:hidden;background:{bg};">
-          <div style="padding:7px 12px;background:{header_bg};font-weight:700;font-size:0.84rem;color:{fg};border-bottom:1px solid {border};">
-            Map Key &amp; Color Reference
-          </div>
-          <table style="width:100%;border-collapse:collapse;font-size:0.80rem;color:{fg};">
+        <div class="ag-atlas-card">
+          <div class="ag-atlas-header">Map Key &amp; Color Reference</div>
+          <table class="ag-atlas-table">
             <thead>
-              <tr style="border-bottom:1px solid {border};text-align:left;color:{sub};">
-                <th style="padding:6px 10px;width:44px;">Key</th>
-                <th style="padding:6px 10px;">Layer / Category</th>
-                <th style="padding:6px 10px;">Classification</th>
-                <th style="padding:6px 10px;">What It Denotes</th>
+              <tr class="ag-atlas-sub">
+                <th style="width:44px;">Key</th>
+                <th>Layer / Category</th>
+                <th>Classification</th>
+                <th>What It Denotes</th>
               </tr>
             </thead>
             <tbody>
-              {''.join(rows_html).replace('<tr>', f"<tr style='border-bottom:1px solid {border};'>").replace('<td>', "<td style='padding:5px 10px;'>")}
+              {''.join(rows_html)}
             </tbody>
           </table>
         </div>
