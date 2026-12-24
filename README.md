@@ -216,7 +216,8 @@ python scripts/enrich_spatial.py --input data/private/unified_pharmacies.parquet
 ## 11. Resources & Attributions
 
 ### Kaggle Datasets
-- **Pradhan Mantri Bhartiya Janaushadhi Kendras (Primary Store Dataset):** [suyashbaoney/pradhan-mantri-bhartiya-janaushadhi-kendras](https://www.kaggle.com/datasets/suyashbaoney/pradhan-mantri-bhartiya-janaushadhi-kendras)
+- **Pradhan Mantri Bhartiya Janaushadhi Kendras (Public Pharmacy Dataset):** [suyashbaoney/pradhan-mantri-bhartiya-janaushadhi-kendras](https://www.kaggle.com/datasets/suyashbaoney/pradhan-mantri-bhartiya-janaushadhi-kendras)
+- **Top 10 Generic Pharmacy Chains India (Private Pharmacy Dataset):** [suyashbaoney/top-10-generic-pharmacy-chains-india](https://www.kaggle.com/datasets/suyashbaoney/top-10-generic-pharmacy-chains-india)
 - **NIN Health Facilities with Geo-Code (Secondary Govt Reference Layer):** [suyashbaoney/nin-health-faclities-with-geo-code](https://www.kaggle.com/datasets/suyashbaoney/nin-health-faclities-with-geo-code)
 
 ### Open-Source Geospatial & Socio-Economic Data

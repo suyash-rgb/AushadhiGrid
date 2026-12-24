@@ -103,7 +103,7 @@ def render_header(source: DataSource, layer_status: dict[str, Any], dark_mode: b
             "LOCAL_ENRICHED": "🟢 Local Enriched Parquet",
             "LOCAL_CORE": "🟢 Local Core Parquet",
             "KAGGLE": "🔵 Kaggle Private Dataset",
-            "KAGGLE_PUBLIC": "🟢 Kaggle Public (Jan Aushadhi Kendras)",
+            "KAGGLE_PUBLIC": "🟢 Kaggle Public (Jan Aushadhi + 10 Private Chains)",
         }
         badge_text_col = "#CBD5E1" if dark_mode else "#334155"
         st.markdown(

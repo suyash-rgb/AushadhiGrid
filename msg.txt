@@ -1,0 +1,14 @@
+feat: integrate private pharmacy chains in aushadhigrid
+
+Integrated suyashbaoney/top-10-generic-pharmacy-chains-india alongside the live Jan Aushadhi Kendras dataset so both Public and Private pharmacy stores now plot together on the map:
+
+src/config.py: Added PRIVATE_CHAINS_KAGGLE_HANDLE and assigned distinct RGBA colors for all 11 live chains (Jan Aushadhi, Apollo Pharmacy, MedPlus, DavaIndia, Wellness Forever, Tata 1mg, Zeelab Pharmacy, Netmeds Pharmacy, PharmEasy, Genericart Medicine, Medkart Pharmacy).
+src/data_loader.py: Replaced _get_jan_aushadhi_parquet_path() with _get_unified_kaggle_parquet_path(), which downloads both public Kaggle datasets via kagglehub, normalizes sector ('private' → 'Private'), generates synthetic pmbjk_* / priv_* IDs, filters to India bounds (6.0–38.0°N, 68.0–98.0°E), and caches the merged 10-column zstd Parquet (aushadhigrid_unified_public_private_v1.parquet).
+src/ui/components.py & README.md: Updated the KAGGLE_PUBLIC badge label and added the new Kaggle dataset link under Resources.
+
+Verification
+py_compile OK (16 files) across app.py, src/*.py, src/ui/*.py, and scripts/*.py.
+Source: KAGGLE_PUBLIC | Kaggle Public (Jan Aushadhi + 10 Private Chains)
+Total stores: 35,929 (21,950 Public · 13,979 Private | Ratio 1 : 0.6 | Private Share 38.9% | 766 districts across 36 states/UTs).
+Schema: Exact 10 core columns, zero PII / forbidden columns.
+Reload the Streamlit page (R or C to clear cache) to see all 11 chains live on the map.

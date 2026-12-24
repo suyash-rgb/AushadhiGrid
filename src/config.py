@@ -36,6 +36,7 @@ CORE_PARQUET = PRIVATE_DIR / "unified_pharmacies.parquet"
 NIN_PARQUET = PRIVATE_DIR / "nin_facilities.parquet"
 NIN_KAGGLE_HANDLE = "suyashbaoney/nin-health-faclities-with-geo-code"
 JAN_AUSHADHI_KAGGLE_HANDLE = "suyashbaoney/pradhan-mantri-bhartiya-janaushadhi-kendras"
+PRIVATE_CHAINS_KAGGLE_HANDLE = "suyashbaoney/top-10-generic-pharmacy-chains-india"
 
 # ---------------------------------------------------------------------------
 # External Open-Data Sources
@@ -127,14 +128,19 @@ FORBIDDEN_COLUMNS = {
 PUBLIC_CHAIN_NAME = "Jan Aushadhi"
 
 CHAIN_COLORS: dict[str, list[int]] = {
-    "Jan Aushadhi": [16, 185, 129, 205],     # Emerald
-    "Apollo Pharmacy": [249, 115, 22, 190],  # Orange
-    "MedPlus": [59, 130, 246, 190],          # Blue
-    "DavaIndia": [168, 85, 247, 195],        # Purple
-    "Tata 1mg": [239, 68, 68, 195],          # Red
-    "Netmeds": [234, 179, 8, 195],           # Yellow
-    "Genericart": [20, 184, 166, 190],       # Teal
-    "PharmEasy": [236, 72, 153, 190],        # Pink
+    "Jan Aushadhi": [16, 185, 129, 205],          # Emerald
+    "Apollo Pharmacy": [249, 115, 22, 195],       # Orange
+    "MedPlus": [59, 130, 246, 195],               # Blue
+    "DavaIndia": [168, 85, 247, 195],             # Purple
+    "Wellness Forever": [20, 184, 166, 195],      # Teal
+    "Tata 1mg": [239, 68, 68, 195],               # Red
+    "Zeelab Pharmacy": [245, 158, 11, 195],       # Amber
+    "Netmeds": [234, 179, 8, 195],                # Yellow
+    "Netmeds Pharmacy": [234, 179, 8, 195],       # Yellow
+    "PharmEasy": [236, 72, 153, 195],             # Pink
+    "Genericart": [132, 204, 22, 195],            # Lime
+    "Genericart Medicine": [132, 204, 22, 195],   # Lime
+    "Medkart Pharmacy": [6, 182, 212, 195],       # Cyan
 }
 DEFAULT_CHAIN_COLOR: list[int] = [148, 163, 184, 175]  # Slate
 

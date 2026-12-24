@@ -31,6 +31,7 @@ from src.config import (
     JAN_AUSHADHI_KAGGLE_HANDLE,
     NIN_KAGGLE_HANDLE,
     NIN_PARQUET,
+    PRIVATE_CHAINS_KAGGLE_HANDLE,
 )
 
 
@@ -117,60 +118,119 @@ def _find_best_parquet_in_dir(directory: Path) -> Path | None:
 
 
 @st.cache_resource(show_spinner=False)
-def _get_jan_aushadhi_parquet_path() -> str | None:
-    """Download & normalize public Jan Aushadhi Kendras CSV into the 10-column schema."""
-    cached_pq = Path(tempfile.gettempdir()) / "aushadhigrid_jan_aushadhi_v1.parquet"
+def _get_unified_kaggle_parquet_path() -> tuple[str | None, str]:
+    """Download & merge public Jan Aushadhi + top 10 private chains into the 10-col schema."""
+    cached_pq = Path(tempfile.gettempdir()) / "aushadhigrid_unified_public_private_v1.parquet"
     if cached_pq.exists():
-        return str(cached_pq)
+        return str(cached_pq), "Kaggle Public (Jan Aushadhi + 10 Private Chains)"
 
     token = _get_secret("KAGGLE_API_TOKEN")
-    dl_dir = Path(_download_kaggle_dataset(JAN_AUSHADHI_KAGGLE_HANDLE, token))
-    pq_files = sorted(dl_dir.rglob("*.parquet"))
-    if pq_files:
-        return str(pq_files[0])
+    ja_csv: Path | None = None
+    priv_csv: Path | None = None
 
-    csv_files = sorted(dl_dir.rglob("*.csv"))
-    if not csv_files:
-        return None
-
-    con = duckdb.connect(":memory:")
     try:
-        con.execute(
+        ja_dir = Path(_download_kaggle_dataset(JAN_AUSHADHI_KAGGLE_HANDLE, token))
+        ja_files = sorted(ja_dir.rglob("*.csv"))
+        ja_csv = ja_files[0] if ja_files else None
+    except Exception:
+        ja_csv = None
+
+    try:
+        priv_dir = Path(_download_kaggle_dataset(PRIVATE_CHAINS_KAGGLE_HANDLE, token))
+        priv_files = sorted(priv_dir.rglob("*.csv"))
+        priv_csv = priv_files[0] if priv_files else None
+    except Exception:
+        priv_csv = None
+
+    if not ja_csv and not priv_csv:
+        return None, ""
+
+    select_parts: list[str] = []
+    params: list = []
+
+    if ja_csv:
+        select_parts.append(
             """
-            COPY (
-                SELECT
-                    'pmbjk_' || LPAD(CAST(ROW_NUMBER() OVER () AS VARCHAR), 5, '0') AS store_id,
-                    'Jan Aushadhi' AS chain,
-                    'Public' AS sector,
-                    COALESCE(NULLIF(TRIM(CAST(kendra_name AS VARCHAR)), ''), 'Jan Aushadhi Kendra') AS store_name,
-                    CAST(latitude AS DOUBLE) AS lat,
-                    CAST(longitude AS DOUBLE) AS lon,
-                    COALESCE(CAST(pincode AS VARCHAR), '') AS pincode,
-                    COALESCE(TRIM(CAST(district AS VARCHAR)), '') AS city,
-                    COALESCE(TRIM(CAST(district AS VARCHAR)), '') AS district,
-                    CASE TRIM(CAST(state AS VARCHAR))
-                        WHEN 'Andaman And Nicobar Islands' THEN 'Andaman and Nicobar Islands'
-                        WHEN 'Jammu And Kashmir' THEN 'Jammu and Kashmir'
-                        WHEN 'The Dadra And Nagar Haveli And Daman And Diu' THEN 'Dadra and Nagar Haveli and Daman and Diu'
-                        ELSE TRIM(CAST(state AS VARCHAR))
-                    END AS state
-                FROM read_csv_auto(?, sample_size=20000)
-                WHERE latitude BETWEEN ? AND ?
-                  AND longitude BETWEEN ? AND ?
-            ) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)
-            """,
+            SELECT
+                'pmbjk_' || LPAD(CAST(ROW_NUMBER() OVER () AS VARCHAR), 5, '0') AS store_id,
+                'Jan Aushadhi' AS chain,
+                'Public' AS sector,
+                COALESCE(NULLIF(TRIM(CAST(kendra_name AS VARCHAR)), ''), 'Jan Aushadhi Kendra') AS store_name,
+                CAST(latitude AS DOUBLE) AS lat,
+                CAST(longitude AS DOUBLE) AS lon,
+                COALESCE(CAST(pincode AS VARCHAR), '') AS pincode,
+                COALESCE(TRIM(CAST(district AS VARCHAR)), '') AS city,
+                COALESCE(TRIM(CAST(district AS VARCHAR)), '') AS district,
+                CASE TRIM(CAST(state AS VARCHAR))
+                    WHEN 'Andaman And Nicobar Islands' THEN 'Andaman and Nicobar Islands'
+                    WHEN 'Jammu And Kashmir' THEN 'Jammu and Kashmir'
+                    WHEN 'The Dadra And Nagar Haveli And Daman And Diu' THEN 'Dadra and Nagar Haveli and Daman and Diu'
+                    ELSE TRIM(CAST(state AS VARCHAR))
+                END AS state
+            FROM read_csv_auto(?, sample_size=20000)
+            WHERE latitude BETWEEN ? AND ?
+              AND longitude BETWEEN ? AND ?
+            """
+        )
+        params.extend(
             [
-                str(csv_files[0]),
+                str(ja_csv),
                 INDIA_BOUNDS["lat_min"],
                 INDIA_BOUNDS["lat_max"],
                 INDIA_BOUNDS["lon_min"],
                 INDIA_BOUNDS["lon_max"],
-                str(cached_pq),
-            ],
+            ]
+        )
+
+    if priv_csv:
+        select_parts.append(
+            """
+            SELECT
+                'priv_' || LPAD(CAST(ROW_NUMBER() OVER () AS VARCHAR), 5, '0') AS store_id,
+                TRIM(CAST(chain AS VARCHAR)) AS chain,
+                'Private' AS sector,
+                COALESCE(NULLIF(TRIM(CAST(store_name AS VARCHAR)), ''), TRIM(CAST(chain AS VARCHAR))) AS store_name,
+                CAST(lat AS DOUBLE) AS lat,
+                CAST(lon AS DOUBLE) AS lon,
+                COALESCE(CAST(pincode AS VARCHAR), '') AS pincode,
+                COALESCE(TRIM(CAST(city AS VARCHAR)), '') AS city,
+                COALESCE(TRIM(CAST(district AS VARCHAR)), '') AS district,
+                TRIM(CAST(state AS VARCHAR)) AS state
+            FROM read_csv_auto(?, sample_size=20000)
+            WHERE lat BETWEEN ? AND ?
+              AND lon BETWEEN ? AND ?
+            """
+        )
+        params.extend(
+            [
+                str(priv_csv),
+                INDIA_BOUNDS["lat_min"],
+                INDIA_BOUNDS["lat_max"],
+                INDIA_BOUNDS["lon_min"],
+                INDIA_BOUNDS["lon_max"],
+            ]
+        )
+
+    union_sql = " UNION ALL ".join(select_parts)
+    if ja_csv and priv_csv:
+        label = "Kaggle Public (Jan Aushadhi + 10 Private Chains)"
+    elif ja_csv:
+        label = "Kaggle Public (Jan Aushadhi Kendras)"
+    else:
+        label = "Kaggle Public (Top 10 Private Chains)"
+
+    out_path = cached_pq if (ja_csv and priv_csv) else (
+        Path(tempfile.gettempdir()) / "aushadhigrid_partial_kaggle_v1.parquet"
+    )
+    con = duckdb.connect(":memory:")
+    try:
+        con.execute(
+            f"COPY ({union_sql}) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)",
+            [*params, str(out_path)],
         )
     finally:
         con.close()
-    return str(cached_pq)
+    return str(out_path), label
 
 
 def _build_source(
@@ -228,18 +288,18 @@ def resolve_store_source() -> DataSource | None:
         except Exception as exc:
             warnings.append(f"Could not load Kaggle dataset `{dataset_handle}`: {exc}")
 
-    # Tier 3: Public Jan Aushadhi Kendras Kaggle dataset
+    # Tier 3: Unified public Kaggle datasets (Jan Aushadhi + Top 10 Private Chains)
     try:
-        ja_path = _get_jan_aushadhi_parquet_path()
-        if ja_path:
+        unified_path, label = _get_unified_kaggle_parquet_path()
+        if unified_path:
             return _build_source(
-                ja_path,
+                unified_path,
                 mode="KAGGLE_PUBLIC",
-                source_label="Kaggle Public (Jan Aushadhi Kendras)",
+                source_label=label,
                 warnings=warnings,
             )
     except Exception as exc:
-        warnings.append(f"Could not load public Jan Aushadhi dataset: {exc}")
+        warnings.append(f"Could not load public Kaggle pharmacy datasets: {exc}")
 
     return None
 
