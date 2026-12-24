@@ -43,7 +43,7 @@ def main() -> None:
     loader_slot = st.empty()
     is_initial_load = not st.session_state.get("ag_initialized", False)
     if is_initial_load:
-        dark_pref = st.session_state.get("ag_theme", "Dark") == "Dark"
+        dark_pref = st.session_state.get("ag_dark_mode", True)
         render_loading_overlay(loader_slot, dark_mode=dark_pref)
 
     source = resolve_store_source()

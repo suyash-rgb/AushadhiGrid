@@ -80,13 +80,11 @@ def render_sidebar(
     with st.sidebar:
         st.markdown(f"### {APP_TITLE} Controls")
 
-        theme_choice = st.radio(
-            "Appearance",
-            options=["Dark", "Light"],
-            horizontal=True,
-            key="ag_theme",
+        dark_mode = st.toggle(
+            "Dark Mode",
+            value=True,
+            key="ag_dark_mode",
         )
-        dark_mode = theme_choice == "Dark"
         inject_theme_css(dark_mode)
 
         basemap_mode = st.radio(

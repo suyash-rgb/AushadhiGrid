@@ -152,6 +152,115 @@ def inject_theme_css(dark_mode: bool) -> None:
         button[data-baseweb="tab"][aria-selected="true"] {{
             color: #059669 !important;
         }}
+        /* Sidebar collapse / expand buttons, help (?) icons & header toolbar icons */
+        [data-testid="stSidebarHeader"] button,
+        [data-testid="stSidebarCollapseButton"] button,
+        [data-testid="collapsedControl"] button,
+        [data-testid="stExpandSidebarButton"],
+        [data-testid="stHeader"] button {{
+            color: #0F172A !important;
+            background-color: transparent !important;
+        }}
+        [data-testid="stSidebarHeader"] button:hover,
+        [data-testid="stSidebarCollapseButton"] button:hover {{
+            background-color: #E2E8F0 !important;
+        }}
+        [data-testid="stSidebarHeader"] span[data-testid="stIconMaterial"],
+        [data-testid="stSidebarCollapseButton"] span,
+        [data-testid="stHeader"] button span,
+        [data-testid="stSidebarCollapseButton"] svg,
+        [data-testid="collapsedControl"] svg,
+        [data-testid="stExpandSidebarButton"] svg,
+        [data-testid="stHeader"] button svg {{
+            fill: #0F172A !important;
+            color: #0F172A !important;
+        }}
+        /* Keep help (?) tooltip icons stroked, NOT solid-filled black dots */
+        [data-testid="stTooltipIcon"] svg {{
+            fill: none !important;
+            stroke: #475569 !important;
+            color: #475569 !important;
+        }}
+        [data-testid="stTooltipIcon"] span {{
+            color: #475569 !important;
+        }}
+        /* Light Mode tooltip popup bubble */
+        [data-testid="stTooltipContent"],
+        div[data-baseweb="tooltip"],
+        div[data-baseweb="tooltip"] > div,
+        div[role="tooltip"],
+        div[role="tooltip"] * {{
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+            border-color: #CBD5E1 !important;
+        }}
+        div[data-baseweb="tooltip"],
+        div[role="tooltip"] {{
+            border: 1px solid #CBD5E1 !important;
+            border-radius: 8px !important;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+        }}
+        /* Toggle switch border & contrast in Light Mode */
+        div[data-testid="stCheckbox"] label > div:first-of-type,
+        div[data-testid="stToggle"] label > div:first-of-type,
+        label[data-baseweb="checkbox"] > span:first-of-type,
+        label[data-baseweb="checkbox"] > div:first-of-type,
+        [role="switch"] {{
+            border: 1.5px solid #64748B !important;
+            background-color: #CBD5E1 !important;
+            box-sizing: border-box !important;
+        }}
+        div[data-testid="stCheckbox"] input:checked + div,
+        div[data-testid="stToggle"] input:checked + div,
+        div[data-testid="stToggle"] input:checked + span,
+        label[data-baseweb="checkbox"] input:checked + div,
+        label[data-baseweb="checkbox"] input:checked + span {{
+            background-color: #10B981 !important;
+            border-color: #059669 !important;
+        }}
+        /* Force Light Mode on Streamlit 1.68+ selectbox & multiselect controls */
+        section[data-testid="stSidebar"] div[data-testid="stSelectbox"] > div,
+        section[data-testid="stSidebar"] div[data-testid="stSelectbox"] > div > div,
+        section[data-testid="stSidebar"] div[data-testid="stMultiSelect"] > div,
+        section[data-testid="stSidebar"] div[data-testid="stMultiSelect"] > div > div,
+        div[data-testid="stSelectbox"] [data-baseweb="select"],
+        div[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+        div[data-testid="stSelectbox"] [data-baseweb="select"] > div > div,
+        div[data-testid="stMultiSelect"] [data-baseweb="select"],
+        div[data-testid="stMultiSelect"] [data-baseweb="select"] > div,
+        div[data-testid="stMultiSelect"] [data-baseweb="select"] > div > div,
+        div[data-testid="stSelectbox"] input,
+        div[data-testid="stMultiSelect"] input {{
+            background-color: #FFFFFF !important;
+            color: #0F172A !important;
+            -webkit-text-fill-color: #0F172A !important;
+            border-color: #CBD5E1 !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stSelectbox"] [data-baseweb="select"] svg,
+        section[data-testid="stSidebar"] div[data-testid="stMultiSelect"] [data-baseweb="select"] svg {{
+            fill: #475569 !important;
+            color: #475569 !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stMultiSelect"] [data-baseweb="tag"],
+        div[data-testid="stMultiSelect"] [data-baseweb="tag"] {{
+            background-color: #10B981 !important;
+            color: #0F172A !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stMultiSelect"] [data-baseweb="tag"] button,
+        div[data-testid="stMultiSelect"] [data-baseweb="tag"] button,
+        section[data-testid="stSidebar"] div[data-testid="stMultiSelect"] [data-baseweb="tag"] span[role="presentation"],
+        div[data-testid="stMultiSelect"] [data-baseweb="tag"] span[role="presentation"] {{
+            background-color: #10B981 !important;
+            border: none !important;
+            color: #0F172A !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stMultiSelect"] [data-baseweb="tag"] *,
+        div[data-testid="stMultiSelect"] [data-baseweb="tag"] * {{
+            background-color: transparent !important;
+            color: #0F172A !important;
+            fill: #0F172A !important;
+            -webkit-text-fill-color: #0F172A !important;
+        }}
         """
 
     st.markdown(
@@ -214,6 +323,12 @@ def inject_theme_css(dark_mode: bool) -> None:
                 border-radius: 10px;
                 padding: 16px 18px;
                 height: 100%;
+            }}
+            /* Crisp outline on toggle switches in both themes */
+            label[data-baseweb="checkbox"] > div:first-of-type,
+            div[data-testid="stToggle"] label > div:first-of-type {{
+                border: 1.5px solid {"#64748B" if dark_mode else "#64748B"} !important;
+                box-sizing: border-box !important;
             }}
             /* Instant CSS theme switching for Atlas Legend Table & Plotly Bar Chart */
             .ag-atlas-card {{
