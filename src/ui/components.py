@@ -115,20 +115,6 @@ def render_header(source: DataSource, layer_status: dict[str, Any], dark_mode: b
     for warn_msg in source.warnings:
         st.warning(warn_msg)
 
-    if source.mode == "KAGGLE_PUBLIC":
-        st.info(
-            "**Jan Aushadhi Kendras Live (Public Kaggle Dataset)** — Showing verified Pradhan Mantri "
-            "Bhartiya Janaushadhi Kendras across India. Add `unified_pharmacies*.parquet` to `data/private/` "
-            "or configure `KAGGLE_DATASET_HANDLE` in `.streamlit/secrets.toml` to overlay private chains."
-        )
-    elif source.mode == "DEMO":
-        st.info(
-            "**Demo Mode Active** — Displaying 2,500 deterministic synthetic stores matching the exact "
-            "production schema. To load real data, place `unified_pharmacies_enriched.parquet` (or "
-            "`unified_pharmacies.parquet`) in `data/private/`, or configure `KAGGLE_API_TOKEN` and "
-            "`KAGGLE_DATASET_HANDLE` in `.streamlit/secrets.toml`."
-        )
-
     if not layer_status["states"]:
         st.warning(
             "India state boundary GeoJSON not found at `data/geo/india_states.geojson`. "
