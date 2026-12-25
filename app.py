@@ -21,7 +21,7 @@ from src.geo_layers import (
     load_slum_geojson,
     load_state_districts_geojson,
 )
-from src.ui.components import render_header, render_loading_overlay
+from src.ui.components import render_header, render_loading_overlay, render_loading_shield
 from src.ui.sidebar import render_sidebar
 from src.ui.tabs import (
     render_choropleth_tab,
@@ -40,15 +40,18 @@ st.set_page_config(
 
 
 def main() -> None:
+    shield_slot = st.empty()
     loader_slot = st.empty()
     is_initial_load = not st.session_state.get("ag_initialized", False)
     if is_initial_load:
-        dark_pref = st.session_state.get("ag_dark_mode", True)
+        dark_pref = st.session_state.get("ag_dark_mode", False)
+        render_loading_shield(shield_slot, dark_mode=dark_pref)
         render_loading_overlay(loader_slot, dark_mode=dark_pref)
 
     source = resolve_store_source()
     if source is None:
         loader_slot.empty()
+        shield_slot.empty()
         st.error(
             "No real pharmacy dataset could be loaded (local `data/private/` is empty and "
             "Kaggle datasets could not be reached)."
@@ -194,6 +197,7 @@ def main() -> None:
     if is_initial_load:
         st.session_state["ag_initialized"] = True
         loader_slot.empty()
+        shield_slot.empty()
 
 
 if __name__ == "__main__":

@@ -19,7 +19,92 @@ def inject_theme_css(dark_mode: bool) -> None:
         fg_col = "#F1F5F9"
         sub_col = "#CBD5E1"
         grid_col = "rgba(148, 163, 184, 0.14)"
-        light_overrides = ""
+        light_overrides = f"""
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stHeader"] {{
+            background-color: {app_bg};
+            color: #F1F5F9;
+        }}
+        [data-testid="stSidebar"],
+        [data-testid="stSidebarContent"] {{
+            background-color: #111827;
+            border-right: 1px solid #1E293B;
+            color: #F1F5F9;
+        }}
+        h1, h2, h3, h4, h5, p, label,
+        [data-testid="stMarkdownContainer"],
+        [data-testid="stWidgetLabel"],
+        [data-testid="stMetricLabel"],
+        [data-testid="stMetricValue"] {{
+            color: #F1F5F9 !important;
+        }}
+        [data-testid="stCaptionContainer"] {{
+            color: #94A3B8 !important;
+        }}
+        [data-testid="stSidebarHeader"] span[data-testid="stIconMaterial"],
+        [data-testid="stSidebarCollapseButton"] span,
+        [data-testid="stHeader"] button span,
+        [data-testid="stHeader"] button svg {{
+            fill: #F1F5F9 !important;
+            color: #F1F5F9 !important;
+        }}
+        [data-testid="stTooltipIcon"] svg {{
+            fill: none !important;
+            stroke: #94A3B8 !important;
+            color: #94A3B8 !important;
+        }}
+        div[data-testid="stSelectbox"] [data-baseweb="select"],
+        div[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+        div[data-testid="stSelectbox"] [data-baseweb="select"] > div > div,
+        div[data-testid="stMultiSelect"] [data-baseweb="select"],
+        div[data-testid="stMultiSelect"] [data-baseweb="select"] > div,
+        div[data-testid="stMultiSelect"] [data-baseweb="select"] > div > div,
+        div[data-testid="stSelectbox"] input,
+        div[data-testid="stMultiSelect"] input {{
+            background-color: #0F172A !important;
+            color: #F1F5F9 !important;
+            -webkit-text-fill-color: #F1F5F9 !important;
+            border-color: #334155 !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stSelectbox"] [data-baseweb="select"] svg,
+        section[data-testid="stSidebar"] div[data-testid="stMultiSelect"] [data-baseweb="select"] svg {{
+            fill: #CBD5E1 !important;
+            color: #CBD5E1 !important;
+        }}
+        button[data-testid="stBaseButton-secondary"] {{
+            background-color: #1E293B !important;
+            color: #F1F5F9 !important;
+            border: 1px solid #334155 !important;
+        }}
+        div[data-testid="stAlert"],
+        div[data-testid="stAlertContainer"],
+        div[role="alert"] {{
+            background-color: #0F172A !important;
+            border: 1px solid #1E293B !important;
+            color: #E2E8F0 !important;
+        }}
+        div[data-testid="stAlert"] *,
+        div[data-testid="stAlertContainer"] *,
+        div[role="alert"] * {{
+            color: #E2E8F0 !important;
+        }}
+        div[data-baseweb="popover"] > div,
+        ul[data-baseweb="menu"],
+        li[role="option"] {{
+            background-color: #0F172A !important;
+            color: #F1F5F9 !important;
+        }}
+        li[role="option"]:hover {{
+            background-color: #1E293B !important;
+        }}
+        button[data-baseweb="tab"] {{
+            color: #94A3B8 !important;
+        }}
+        button[data-baseweb="tab"][aria-selected="true"] {{
+            color: #10B981 !important;
+        }}
+        """
     else:
         app_bg = LIGHT_CANVAS_BG
         card_bg = "#FFFFFF"

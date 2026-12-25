@@ -82,7 +82,7 @@ def render_sidebar(
 
         dark_mode = st.toggle(
             "Dark Mode",
-            value=True,
+            value=False,
             key="ag_dark_mode",
         )
         inject_theme_css(dark_mode)

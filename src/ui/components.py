@@ -33,21 +33,43 @@ def _load_video_data_uri() -> str | None:
     return f"data:video/mp4;base64,{b64}"
 
 
-def render_loading_overlay(slot: Any, dark_mode: bool = True) -> None:
+def render_loading_shield(slot: Any, dark_mode: bool = False) -> None:
+    """Immediately shield the sidebar/header/body before the 4.6 MB video finishes decoding."""
+    bg = "#0B1120" if dark_mode else "#F8FAFC"
+    slot.markdown(
+        f"""
+        <style>
+            section[data-testid="stSidebar"],
+            header[data-testid="stHeader"],
+            div[data-testid="stToolbar"] {{
+                opacity: 0 !important;
+                pointer-events: none !important;
+            }}
+            .stApp {{
+                background-color: {bg} !important;
+            }}
+        </style>
+        <div style="position:fixed;inset:0;z-index:999998;background:{bg};"></div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_loading_overlay(slot: Any, dark_mode: bool = False) -> None:
     """Render a full-screen blurred backdrop with the autoplaying logo motion graphic."""
     video_uri = _load_video_data_uri()
-    backdrop_bg = "rgba(11, 17, 32, 0.72)" if dark_mode else "rgba(248, 250, 252, 0.75)"
-    card_bg = "rgba(17, 24, 39, 0.90)" if dark_mode else "rgba(255, 255, 255, 0.92)"
+    backdrop_bg = "rgba(11, 17, 32, 0.92)" if dark_mode else "rgba(248, 250, 252, 0.94)"
+    card_bg = "rgba(17, 24, 39, 0.96)" if dark_mode else "rgba(255, 255, 255, 0.98)"
     border = "#1E293B" if dark_mode else "#E2E8F0"
     fg = "#F8FAFC" if dark_mode else "#0F172A"
-    sub = "#94A3B8" if dark_mode else "#475569"
 
     media_html = (
-        f"<video autoplay loop muted playsinline style='width:460px;max-width:82vw;border-radius:16px;display:block;margin:0 auto;'>"
+        f"<video autoplay loop muted playsinline preload='auto' "
+        f"style='width:460px;max-width:82vw;border-radius:16px;display:block;margin:0 auto;background:{card_bg};'>"
         f"<source src='{video_uri}' type='video/mp4' />"
         f"</video>"
         if video_uri
-        else f"<div style='font-size:2.5rem;'>🩺</div>"
+        else "<div style='font-size:2.5rem;'>🩺</div>"
     )
 
     slot.markdown(
@@ -60,8 +82,8 @@ def render_loading_overlay(slot: Any, dark_mode: bool = True) -> None:
             align-items: center;
             justify-content: center;
             background: {backdrop_bg};
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
         ">
           <div style="
               background: {card_bg};
@@ -70,7 +92,7 @@ def render_loading_overlay(slot: Any, dark_mode: bool = True) -> None:
               padding: 32px 44px;
               min-width: min(520px, 88vw);
               text-align: center;
-              box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+              box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
           ">
             {media_html}
             <div style="margin-top:18px;font-weight:700;font-size:1.25rem;color:{fg};">
@@ -78,7 +100,7 @@ def render_loading_overlay(slot: Any, dark_mode: bool = True) -> None:
             </div>
           </div>
         </div>
-        """, 
+        """,
         unsafe_allow_html=True,
     )
 
