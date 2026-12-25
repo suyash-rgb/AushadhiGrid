@@ -28,6 +28,7 @@ data/raw/*
 data/private/*
 !data/private/.gitkeep
 data/geo/states/*
+data/geo/LGD_Districts.geojson
 *.csv
 *.parquet
 !data/public/*.parquet
